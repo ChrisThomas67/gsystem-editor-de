@@ -3,3 +3,4 @@ dist/
 *.bak
 .venv/
 release/
+.DS_Store
