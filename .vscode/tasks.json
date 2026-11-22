@@ -1,0 +1,24 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "G-System Editor: Mac-Installer bauen (.dmg)",
+      "type": "shell",
+      "command": "/bin/zsh",
+      "args": ["-lic", "echo \"Node: $(node -v 2>/dev/null || echo FEHLT)\" && npm install && npm run dist:mac && open release"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "G-System Editor: App starten",
+      "type": "shell",
+      "command": "/bin/zsh",
+      "args": ["-lic", "npm install && npm run desktop"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    }
+  ]
+}

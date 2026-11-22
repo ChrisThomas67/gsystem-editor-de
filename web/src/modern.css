@@ -1,0 +1,467 @@
+/* Modern design of the international edition.
+   A layer over styles.css (loaded after it in main.ts): flat surfaces instead of brushed metal, clear type,
+   rounded tiles, soft shadows. Three designs after the G-System editions: Silver (default), Red and Black;
+   the whole window takes the colour of the unit. (Comments below are in German.)
+   Die Schalter-, LED- und LCD-Elemente des G-Systems bleiben als Erkennungszeichen erhalten. */
+
+/* ---------- Gemeinsame Grundwerte ---------- */
+:root {
+  --display: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display-stroke: 0;
+  --scanlines: none;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.06);
+  --shadow-2: 0 6px 20px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.1);
+  --metal: linear-gradient(180deg, #ffffff, #e3e6ea);
+  --head-bg: #15171a;
+  --head-ink: #eef0f3;
+  --head-sub: #9aa0a8;
+  --head-line: #2a2d32;
+  --on-accent: #ffffff;
+}
+
+/* ---------- Schwarz (dunkles Graphit) ---------- */
+:root {
+  --bg: #08090a;
+  --bar: #101113;
+  --bar-dark: var(--head-bg);
+  --panel: #131416;
+  --surface: #151618;
+  --surface-2: #25282d;
+  --surface-3: #2c3036;
+  --selected: #30343b;
+  --current: rgba(255, 255, 255, 0.06);
+  --sheet: #1c1e22;
+  --edge: #24272c;
+  --groove: #24272c;
+  --line: #31353b;
+  --line-2: #3c4148;
+  --line-3: #555b63;
+  --ink: #eef0f3;
+  --soft: #cfd3d8;
+  --muted: #a6acb4;
+  --dim: #8a9099;
+  --faint: #666c74;
+  --idle: #7a8088;
+  --dark-ink: #111214;
+  --bright: #f4f5f7;
+  --strong: #ffffff;
+  --well: rgba(255, 255, 255, 0.03);
+  --field: #15171a;
+  --accent: #ff5a47;
+  --red: #ff5a47;
+  --tile: linear-gradient(180deg, #1d1f22, #17181b);
+  --tile-hover: linear-gradient(180deg, #24262a, #1c1e21);
+  --head-bg: #0b0c0e;
+  --head-line: #22252a;
+  color-scheme: dark;
+}
+
+/* ---------- Silber (hell, kühles Aluminium) ---------- */
+:root[data-skin="grey"] {
+  --bg: #c9cdd2;
+  --bar: #dadde1;
+  --panel: #d5d8dc;
+  --surface: #dfe2e5;
+  --surface-2: #cfd3d8;
+  --surface-3: #eef0f2;
+  --selected: #c4c9cf;
+  --current: rgba(20, 30, 45, 0.05);
+  --sheet: #ffffff;
+  --edge: #b3b8be;
+  --groove: #c2c6cb;
+  --line: #b9bec4;
+  --line-2: #a7adb4;
+  --line-3: #8a9098;
+  --ink: #15171a;
+  --soft: #2e3238;
+  --muted: #4b5058;
+  --dim: #6b717a;
+  --faint: #959ba3;
+  --idle: #8a9098;
+  --dark-ink: #ffffff;
+  --bright: #15171a;
+  --strong: #000000;
+  --well: rgba(20, 30, 45, 0.035);
+  --field: #ffffff;
+  --accent: #e0412d;
+  --red: #e0412d;
+  --amber: #b77900;
+  --green: #23944a;
+  --tile: linear-gradient(180deg, #f4f5f7, #e2e5e9);
+  --tile-hover: linear-gradient(180deg, #f8f9fa, #e8ebee);
+  --head-bg: #1b1d21;
+  --head-line: #2c2f35;
+  --shadow-1: 0 1px 2px rgba(20, 30, 45, 0.08), 0 1px 1px rgba(20, 30, 45, 0.04);
+  --shadow-2: 0 8px 24px rgba(20, 30, 45, 0.14), 0 2px 6px rgba(20, 30, 45, 0.06);
+  --scanlines: none;
+  color-scheme: light;
+}
+/* Die Leiste links bleibt im Silber-Design hell (styles.css hatte sie dunkel). */
+:root[data-skin="grey"] .rail {
+  --bar: #dadde1;
+  --surface-2: #c9ced4;
+  --ink: #15171a;
+  --muted: #5d636b;
+  --strong: #000000;
+  --edge: #d6dade;
+}
+/* Kopfzeile und Meldungen: in allen Farbwelten dunkel, wie das Display des Geräts. */
+:root[data-skin="grey"] :is(.header, .detail-display, .toast) {
+  --ink: #eef0f3;
+  --soft: #cfd3d8;
+  --muted: #a6acb4;
+  --dim: #8a9099;
+  --surface-2: #2a2d32;
+  --surface-3: #30343a;
+  --line: #34383e;
+  --line-2: #42474e;
+  --dark-ink: #111214;
+}
+
+/* ---------- Rot (wie das rote G-System: rotes Gehäuse, weiße Beschriftung, Chrom) ---------- */
+:root[data-skin="red"] {
+  --bg: #8e161c;
+  --bar: #a01b22;
+  --panel: #a91d24;
+  --surface: #9c1a21;
+  --surface-2: #b8262d;
+  --surface-3: #c42f36;
+  --selected: #cf3a41;
+  --current: rgba(255, 255, 255, 0.12);
+  --sheet: #a91d24;
+  --edge: #7a1117;
+  --groove: #8a141a;
+  --line: #c9454b;
+  --line-2: #d65a60;
+  --line-3: #e8898d;
+  --ink: #ffffff;
+  --soft: #fbe9ea;
+  --muted: #f3cfd1;
+  --dim: #e9b3b6;
+  --faint: #d9898d;
+  --idle: #e3a3a6;
+  --dark-ink: #8e161c;
+  --bright: #ffffff;
+  --strong: #ffffff;
+  --well: rgba(0, 0, 0, 0.08);
+  --field: #8a141a;
+  --accent: #ffffff;
+  --on-accent: #a3141c;
+  --red: #ffd34d;
+  --amber: #ffd34d;
+  --green: #8ff0a4;
+  --tile: #b8252c;
+  --tile-hover: #c32d34;
+  --head-bg: #160506;
+  --head-line: #3a0d10;
+  --shadow-1: 0 1px 2px rgba(60, 0, 5, 0.35), 0 1px 1px rgba(60, 0, 5, 0.2);
+  --shadow-2: 0 8px 24px rgba(60, 0, 5, 0.45), 0 2px 6px rgba(60, 0, 5, 0.25);
+  --scanlines: none;
+  color-scheme: dark;
+}
+/* Eingeschaltete Effekte leuchten auf dem roten Gehäuse weiß-gelb statt rot. */
+:root[data-skin="red"] .footswitch.on { background: #ffd34d; box-shadow: 0 0 0 3px rgba(255, 211, 77, 0.3), 0 0 12px rgba(255, 211, 77, 0.5); }
+:root[data-skin="red"] .footswitch { background: #8a141a; box-shadow: inset 0 0 0 1.5px #e8898d; }
+
+/* ---------- Grundlayout ---------- */
+html, body { font-feature-settings: "ss01", "tnum"; -webkit-font-smoothing: antialiased; }
+html, body, .rail, .view, .slots, .blocks-column, .preset-strip, .params-section, .card, .tile, .param {
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+
+/* Kleine Großbuchstaben-Beschriftungen: klar statt geprägt. */
+.header-title, .bank-num, .slot-code, .tile-code, .params-head .label, .param-name, .card h2, .sheet-head,
+.choices-title, .favorites-title, .boost-name, .head-level-name, .slot-level-name, .relay-pick, .level, .pill,
+.edit-led, .switch-number, .bank-cell-num, .detail-code, .browser-bank-num, .all-code, .settings-empty h2 {
+  font-family: var(--display);
+  -webkit-text-stroke: 0;
+  font-weight: 600;
+}
+.param-name, .tile-code, .level, .boost-name, .head-level-name, .slot-level-name, .favorites-title { letter-spacing: 0.06em; }
+.tile-code { font-size: 11px; }
+.param-name { font-size: 10px; color: var(--muted); }
+.params-head .label { font-size: 14px; letter-spacing: 0.04em; }
+.slot-code, .bank-num { font-weight: 700; }
+
+/* Knöpfe */
+.pill { border-radius: 999px; border-color: var(--head-line); letter-spacing: 0.05em; }
+.pill.primary, .pill.store.dirty { background: var(--accent); color: var(--on-accent); }
+.pill.store { background: #262a30; color: #9aa0a8; }
+.icon-button { border-radius: 999px; }
+button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Kopfzeile */
+.header, .preset-header { background: var(--head-bg); border-bottom: 1px solid var(--head-line); }
+.header-sub { color: var(--head-sub); }
+.separator { background: var(--head-line); }
+.dot-number { border-radius: 8px; background: #2a0905; }
+.preset-lcd { border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+
+/* Navigationsleiste */
+.rail { justify-content: flex-start; gap: 2px; padding: 8px 6px; }
+.rail > button:first-of-type { margin-top: auto; }
+.rail button { height: 58px; border-radius: 12px; font-size: 10.5px; font-weight: 500; }
+.rail button:hover { background: var(--surface-2); }
+.rail button[aria-current="page"] { background: var(--surface-2); box-shadow: none; color: var(--strong); }
+.rail button[aria-current="page"]::before {
+  content: ""; position: absolute; left: -6px; width: 3px; height: 26px; border-radius: 0 3px 3px 0; background: var(--accent);
+}
+.rail button { position: relative; }
+
+/* Farbwahl unten in der Leiste */
+.skin-switch { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0 4px; }
+.skin-switch-label { font-size: 9px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.rail .skin-swatch {
+  flex: none; display: block; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid var(--bar);
+  box-shadow: 0 0 0 1px var(--line-2); transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.rail .skin-swatch:hover { transform: scale(1.12); background-color: transparent; }
+.rail .skin-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.rail .skin-swatch.grey { background: linear-gradient(135deg, #ffffff, #c9ced4); }
+.rail .skin-swatch.red { background: linear-gradient(135deg, #d23a40, #5e1219); }
+.rail .skin-swatch.black { background: linear-gradient(135deg, #3a3e45, #0b0c0e); }
+@media (max-height: 420px) {
+  .skin-switch-label { display: none; }
+  .skin-switch { gap: 5px; padding: 4px 0 0; }
+  .rail .skin-swatch { width: 18px; height: 18px; }
+}
+
+/* ---------- Bänke ---------- */
+.bank-list { background: var(--bar); padding: 8px; gap: 3px; }
+.bank-list button { border-radius: 10px; }
+.bank-list button:hover { background: var(--surface-2); }
+.bank-list button[aria-selected="true"] { background: var(--selected); box-shadow: inset 0 0 0 1px var(--line-2); }
+.slots { background: var(--panel); }
+.slot { border-bottom-color: var(--groove); }
+.slot.current { background: var(--current); box-shadow: inset 3px 0 0 var(--accent); }
+
+/* ---------- Preset: Effektblöcke als Karten ---------- */
+.blocks-column { background: var(--panel); border-right: 1px solid var(--edge); }
+.blocks { gap: 6px; padding: 8px; }
+.tile, .tile:nth-child(odd):not(.wide) {
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--tile);
+  box-shadow: var(--shadow-1);
+}
+.tile:hover { background: var(--tile-hover); }
+.tile.selected { background: var(--tile); box-shadow: inset 0 0 0 2px var(--accent), var(--shadow-1); }
+
+/* Fußschalter: flacher, mit Leuchtring statt Chromkappe */
+.footswitch {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1.5px var(--line-3);
+}
+.footswitch::before { inset: 22%; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line-2); }
+.footswitch::after { display: none; }
+.footswitch.on { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent), 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent); }
+.footswitch.on::before { background: #fff; box-shadow: none; }
+.footswitch:disabled { filter: none; opacity: 0.75; }
+
+/* Loops, Insert, Relay, Boost */
+.preset-strip { background: var(--panel); border-bottom: 1px solid var(--edge); padding: 8px; }
+.level, .boost-block { border-radius: 10px; border-color: var(--edge); background: var(--tile); box-shadow: var(--shadow-1); }
+.level.on { border-color: color-mix(in srgb, var(--accent) 55%, var(--edge)); }
+.boost-block.selected { background: var(--tile); box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* Favoriten */
+.favorite { border-radius: 999px; background: var(--tile); border-color: var(--edge); }
+
+/* ---------- Parameter ---------- */
+.params-section { background: var(--surface); }
+.params-head { border-bottom: 1px solid var(--edge); }
+.params { gap: 8px; padding: 10px; }
+.param {
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--tile);
+  box-shadow: var(--shadow-1);
+}
+.param:hover { background: var(--tile-hover); }
+.param.selected { background: var(--tile); box-shadow: inset 0 0 0 2px var(--accent), var(--shadow-1); }
+.params.slider-list .param, .param.modifier { border-radius: 10px; border: 1px solid var(--edge); background: var(--tile); margin-bottom: 6px; }
+.params.slider-list .param.selected, .param.modifier.selected { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* Regler: flache Kappe, kräftiger Wertebogen */
+.knob { width: 48px; height: 48px; }
+.knob-scale { stroke: var(--line); stroke-width: 3; }
+.knob-arc { stroke-width: 3; }
+.knob .knob-shadow { fill: transparent; }
+.knob .knob-cap { fill: var(--surface-3); stroke: var(--line-2); stroke-width: 1; }
+.knob-pointer { stroke: var(--ink); stroke-width: 2.2; }
+.param-choice, .type-select { border-radius: 10px; background-color: var(--surface-3); border-color: var(--line-2); }
+.track-thumb { background: #fff; border: 2px solid var(--accent); box-shadow: var(--shadow-1); }
+.switch { border-radius: 999px; }
+.switch.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* Routing und Relais */
+.routing-choice button, .relay-contact, .relay-pick { border-radius: 10px; }
+.routing-choice button { background: var(--tile); box-shadow: var(--shadow-1); }
+
+/* Feineinstellung, Karten, Dialoge */
+.sheet { border-radius: 20px 0 0 20px; border-left-color: var(--edge); box-shadow: var(--shadow-2); }
+.sheet-value { border-radius: 12px; }
+.sheet-choices button, .sheet-buttons button, .mod-row button { border-radius: 12px; background: var(--surface-3); border-color: var(--line-2); }
+.sheet-buttons .ok { background: var(--accent); color: var(--on-accent); }
+.card { border-radius: 16px; border-color: var(--edge); background: var(--tile); box-shadow: var(--shadow-1); }
+.toggle-knob { background: #fff; }
+
+/* ---------- Großer Bildschirm: Bankübersicht als Karten ---------- */
+@media (min-width: 1200px) and (min-height: 700px) {
+  .bank-grid { gap: 8px; padding: 0; border: 0; border-radius: 0; overflow: visible; background: transparent; }
+  .bank-cell, .bank-cell:nth-child(8n), .bank-cell:nth-child(n + 33) {
+    border: 1px solid var(--edge); border-radius: var(--radius); background: var(--tile); box-shadow: var(--shadow-1);
+  }
+  .bank-cell.used { background: var(--tile); }
+  .bank-cell.current { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow-1); }
+  .bank-cell.current .bank-cell-num { text-decoration: none; color: var(--accent); }
+  .cell-slot { border-radius: 7px; color: var(--ink); }
+  .cell-slot:hover, .browser-slot:hover { background: var(--surface-2); }
+  .cell-slot.selected { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+  .cell-slot.selected .cell-pos { color: var(--on-accent); opacity: 0.8; }
+  .browser-slot { border-radius: 8px; color: var(--ink); }
+  .browser-slot.current { background: var(--selected); box-shadow: inset 3px 0 0 var(--accent); }
+  .browser-search { border-radius: 10px; }
+  .detail-display { border-radius: 16px; background: var(--head-bg); }
+  .detail-lcd { border-radius: 10px; }
+  .detail-blocks { gap: 6px; padding: 0; border: 0; overflow: visible; background: transparent; }
+  .detail-block, .detail-block:nth-child(4n), .detail-block:nth-child(n + 5) {
+    border: 1px solid var(--edge); border-radius: var(--radius); background: var(--tile); box-shadow: var(--shadow-1);
+  }
+  .detail-open { background: var(--accent); color: var(--on-accent); border-radius: 12px; }
+  .detail-more button { border-radius: 12px; background: var(--tile); border-color: var(--edge); }
+  .preset-browser { background: var(--bar); }
+}
+
+/* =====================================================================================
+   Design 2 – eigenständige Gestaltung der deutschen Fassung
+   Schwebende Paneele, Systemschrift, Kippschalter, ruhiges Preset-Display.
+   ===================================================================================== */
+:root {
+  --ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto, "IBM Plex Sans", sans-serif;
+  --display: var(--ui-font);
+  --radius: 16px;
+  --radius-panel: 20px;
+  --gap: 10px;
+  --head-bg: #121315;
+  --head-ink: #eef0f3;
+  --head-sub: #8a9099;
+  --head-line: #26292e;
+  --screen: rgba(255, 255, 255, 0.05);
+  --app-bg: radial-gradient(1200px 600px at 15% -10%, #1d2025 0%, transparent 60%), #08090a;
+}
+:root[data-skin="grey"] {
+  --head-bg: #eceef1;
+  --head-ink: #15171a;
+  --head-sub: #5d636b;
+  --head-line: #c3c8ce;
+  --screen: rgba(255, 255, 255, 0.75);
+  --app-bg: radial-gradient(1200px 600px at 15% -10%, #f4f5f7 0%, transparent 60%), #c3c8ce;
+}
+:root[data-skin="red"] {
+  --head-bg: #9a1a21;
+  --head-ink: #ffffff;
+  --head-sub: #f3cfd1;
+  --head-line: #b8262d;
+  --screen: rgba(0, 0, 0, 0.16);
+  --app-bg: radial-gradient(1200px 600px at 15% -10%, #b8262d 0%, transparent 60%), #7a1117;
+}
+/* Kopfzeile folgt jetzt der Gerätefarbe (Silber hell statt dunkel). */
+:root[data-skin="grey"] :is(.header, .detail-display) {
+  --head-ink: #15171a; --head-sub: #5d636b; --head-line: #c3c8ce;
+  --ink: #15171a; --soft: #2e3238; --muted: #4b5058; --dim: #6b717a;
+  --surface-2: #dfe2e6; --surface-3: #ffffff; --line: #c3c8ce; --line-2: #a7adb4; --dark-ink: #ffffff;
+}
+
+html, body { font-family: var(--ui-font); background: var(--app-bg); }
+
+/* Schwebende Paneele */
+#app { gap: var(--gap); padding: var(--gap); background: var(--app-bg); }
+.rail { border: 1px solid var(--edge); border-radius: var(--radius-panel); box-shadow: var(--shadow-2); width: 72px; }
+.view { border: 1px solid var(--edge); border-radius: var(--radius-panel); overflow: hidden; background: var(--panel); box-shadow: var(--shadow-2); }
+
+/* Gerätewahl oben in der Leiste */
+.rail .unit-chip {
+  height: auto; min-height: 54px; padding: 8px 2px; margin-bottom: 6px; border-radius: 14px;
+  background: var(--surface-2); color: var(--ink); font-size: 10px; font-weight: 600; gap: 5px;
+}
+.rail .unit-chip:hover { background: var(--selected); }
+.unit-chip-dot { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bar), 0 0 0 3px var(--line-3); }
+.unit-chip-dot.grey { background: linear-gradient(135deg, #ffffff, #c9ced4); }
+.unit-chip-dot.red { background: linear-gradient(135deg, #d23a40, #5e1219); }
+.unit-chip-dot.black { background: linear-gradient(135deg, #3a3e45, #0b0c0e); }
+.unit-chip-name { max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail > button:first-of-type { margin-top: 0; }
+.rail .unit-chip + button { margin-top: auto; }
+
+/* Kopfzeile */
+.header, .preset-header { background: var(--head-bg); color: var(--head-ink); border-bottom: 1px solid var(--head-line); height: 64px; }
+.header .icon-button svg { stroke: var(--head-ink); }
+.header-title { font-size: 15px; letter-spacing: 0; text-transform: none; font-weight: 650; }
+.pill { border-color: var(--head-line); color: var(--head-ink); text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; height: 36px; }
+.pill.store { background: var(--surface-2); color: var(--muted); }
+.pill.store.dirty, .pill.primary { background: var(--accent); color: var(--on-accent); }
+.pill.live.active { border-color: var(--accent); color: var(--accent); }
+.pill.live.active .live-dot { background: var(--accent); }
+
+/* Preset-Display: ruhige Glasfläche statt grünem LCD und roter Punktmatrix */
+.preset-lcd, .preset-name, .detail-lcd { background: var(--screen); color: var(--head-ink); }
+.preset-lcd { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--head-line); }
+.preset-name .name { font-family: var(--ui-font); font-size: 19px; font-weight: 650; line-height: 1.15; letter-spacing: -0.01em; }
+.preset-name .status { font-family: var(--ui-font); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--head-sub); }
+.preset-name .status.alert { color: var(--accent); }
+.preset-tempo { font-family: var(--ui-font); font-size: 13px; font-weight: 600; color: var(--head-sub); margin-top: 6px; }
+.dot-number { background: transparent; padding: 6px 4px; }
+.dot-number .lit { fill: var(--accent); }
+.dot-number .unlit { fill: var(--head-ink); fill-opacity: 0.07; }
+.edit-led { font-family: var(--ui-font); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.detail-display { background: var(--tile); border: 1px solid var(--edge); color: var(--ink); }
+.detail-display .dot-number .lit { fill: var(--accent); }
+.detail-display .dot-number .unlit { fill: var(--ink); fill-opacity: 0.07; }
+.detail-lcd { font-family: var(--ui-font); font-size: 24px; font-weight: 650; color: var(--ink); background: var(--surface-2); border-radius: 12px; }
+
+/* Effekte: moderner Kippschalter statt nachgebildetem Fußschalter */
+.footswitch, .tile .footswitch, .detail-block .footswitch {
+  width: 40px; height: 24px; border-radius: 999px; background: var(--line-2); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+  transition: background-color 0.18s ease;
+}
+.footswitch::before, .footswitch.on::before {
+  inset: auto; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.18s ease;
+}
+.footswitch::after { display: none; }
+.footswitch.on, :root[data-skin="red"] .footswitch.on { background: var(--accent); box-shadow: none; }
+.footswitch.on::before { transform: translateX(16px); }
+:root[data-skin="red"] .footswitch { background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25); }
+:root[data-skin="red"] .footswitch.on::before { background: #a3141c; }
+
+/* Kacheln: eingeschaltete Effekte farbig hinterlegt */
+.tile { border-radius: var(--radius); }
+.tile.on { background: color-mix(in srgb, var(--accent) 12%, var(--surface-3)); border-color: color-mix(in srgb, var(--accent) 45%, var(--edge)); }
+.tile-code { font-size: 12px; letter-spacing: 0.04em; }
+.tile-type { font-size: 12px; }
+.level { text-transform: none; font-size: 11px; letter-spacing: 0; border-radius: 999px; }
+.level.on { background: color-mix(in srgb, var(--accent) 16%, var(--surface-3)); color: var(--ink); }
+.level.on::before, .relay-contact.on::before, .relay-row.in-use .relay-pick-dot { background: var(--accent); box-shadow: none; }
+
+/* Parameter */
+.param { border-radius: var(--radius); }
+.param-name { font-size: 11px; letter-spacing: 0.02em; text-transform: none; font-weight: 600; }
+.param-value { font-family: var(--ui-font); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; }
+.knob { width: 54px; height: 54px; }
+.knob-scale, .knob-arc { stroke-width: 4; }
+.knob .knob-cap { r: 9.5; }
+.params-head .label { text-transform: none; letter-spacing: 0; font-size: 17px; font-weight: 700; }
+
+/* Listen mit Presetnamen in Systemschrift statt Schreibmaschinenschrift */
+.slot-name, .cell-slot, .browser-slot, .favorite { font-family: var(--ui-font); font-weight: 500; }
+.bank-num, .bank-cell-num, .browser-bank-num { font-family: var(--ui-font); }
+
+/* Telefon: kleinere Abstände */
+@media (max-height: 420px) {
+  #app { gap: 6px; padding: 6px; }
+  .rail .unit-chip { min-height: 40px; }
+  .unit-chip-name { display: none; }
+}

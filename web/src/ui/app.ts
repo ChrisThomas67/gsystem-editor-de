@@ -1,0 +1,1294 @@
+/** Application shell: navigation rail, views, file actions, MIDI connection and Live wiring. */
+
+import { emptyPreset } from "../core/empty";
+import { describeField, formatField } from "../core/fields";
+import { diffFields } from "../core/params";
+import { BANK_COUNT, BankStore, PRESETS_PER_BANK, readBankFile, slotLabel } from "../core/bank";
+import { BOOST_MAX_PARAM, GLOBAL_PARAMS, GLOBAL_RANGES, LEVELS_BLOCK, MIDI_CHANNEL_PARAM, PRG_CHANGE_IN_PARAM, SYSTEM_BLOCK, globalKey, globalRaw,
+  globalValue } from "../core/globals";
+import { GSystemLink } from "../core/protocol";
+import { SqsFile, USER_BANK_KIND, readSyx } from "../core/sqs";
+import { NAME_LEN, USER_PRESET_BASE, USER_SLOTS, sameBytes, type Preset } from "../core/sysex";
+import { midiAccess, type MidiAccess, type PortInfo } from "../midi/transport";
+import { BanksView } from "./banks";
+import { askText, showChecklist, showChoices } from "./dialog";
+import { el } from "./dom";
+import { loadSession, pickFile, saveFile, storeSession } from "./files";
+import { MidiView } from "./midiview";
+import { PresetView } from "./preset";
+import { SettingsView } from "./settings";
+import { SKINS, chooseSkin, currentSkin } from "./skin";
+import { ICONS, type MenuItem } from "./widgets";
+import { LOOP_NAMES_BASE } from "./loopnames";
+import { FAVORITES_BASE, GLOBALS_BASE, PROTECTED_BASE, SESSION_BASE, Units, defaultUnitName, parseSlotLabel, storageKey, type Unit } from "./units";
+import { LANGUAGES, LOCALE, chooseLang, currentLang, tr } from "../i18n";
+
+type ReadMode = "all" | "bank" | "refresh" | "verify" | "revert";
+/** A preset to write into the unit, and how many times it was written. */
+interface WriteItem {
+  slot: number;
+  preset: Preset;
+  tries: number;
+}
+/** Writes of one preset before giving up, and the pause before writing it again. */
+const WRITE_TRIES = 2;
+const RETRY_DELAY_MS = 1000;
+/** Damaged slots used to be kept between sessions; they belong to one unit, so they are dropped. */
+const CORRUPT_KEY = "gsystem-editor.corrupt";
+/** Block 5 parameter of the unit's SysEx ID, which tells units apart. */
+const SYSEX_ID_PARAM = 19;
+/** Write stored presets into the unit (Vyzor's Sync sequence, checked by reading back). */
+const STORE_TO_UNIT = true;
+const pad2 = (n: number) => String(n).padStart(2, "0");
+type ViewKey = "banks" | "preset" | "settings" | "switches" | "midi";
+/** Views of the G-System's global settings: shown, they are read again. */
+const GLOBAL_VIEWS = new Set<ViewKey>(["settings", "switches", "midi"]);
+
+export class App {
+  private readonly bank = new BankStore();
+  private readonly units = new Units();
+  private readonly preset = new PresetView(this.bank);
+  private readonly banks: BanksView;
+  private readonly midiView = new MidiView();
+  private readonly settings = new SettingsView();
+  private readonly toast = el("div", "toast hidden");
+  private readonly railButtons = new Map<ViewKey, HTMLButtonElement>();
+  private readonly viewEls = new Map<ViewKey, HTMLElement>();
+  private readonly midiDot = el("span", "midi-dot");
+  private view: ViewKey = "banks";
+  private link: GSystemLink | null = null;
+  /** The offer to switch Prg. Change In on was declined for this link: not asked again. */
+  private prgChangeDeclined: GSystemLink | null = null;
+  private readMode: ReadMode | null = null;
+  /** Slots of the read running, in the order they are asked for. */
+  private readOrder: number[] = [];
+  /** Links whose identity has answered (it is asked several times). */
+  private readonly answered = new WeakSet<GSystemLink>();
+  /** Set by Connect: once the G-System answers, ask what to read. */
+  private readOffer = false;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private refreshUnitChip: ((unit: Unit) => void) | null = null;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The preset last recalled from the editor: the unit's echo of it is not followed. */
+  private recalled: { slot: number; at: number } | null = null;
+  /** Slots re-read to drop their pending changes. */
+  private revertSlots: number[] = [];
+
+  constructor(root: HTMLElement) {
+    this.banks = new BanksView(this.bank, {
+      menu: () => this.fileMenu(),
+      open: (slot) => {
+        this.preset.openSlot(slot);
+        this.show("preset");
+      },
+      copyToUnit: (slots) => void this.copyToUnit(slots),
+      sendToUnit: (slots) => this.sendToUnit(slots),
+      hasOtherUnit: () => this.units.others().length > 0,
+      bankMenu: (b) => this.bankMenu(b),
+      loopLabel: (i) => this.preset.loopNames.label(i),
+      dropBank: (from, to) => showChoices(tr`Bank ${pad2(from)} onto bank ${pad2(to)}`, [
+        { label: tr`Swap banks ${pad2(from)} and ${pad2(to)}`, detail: tr`Exchange their presets (undoable), then Store to write them`,
+          run: () => void this.bankOperation("swap", from, to) },
+        { label: tr`Copy bank ${pad2(from)} to ${pad2(to)}`, detail: tr`Replaces the presets of bank ${pad2(to)}`,
+          run: () => void this.bankOperation("copy", from, to) },
+        { label: tr`Cancel`, detail: tr`Leave both banks as they are`, run: () => {} },
+      ]),
+      readUnit: () => {
+        // Offline, the button connects, then offers to read; when connecting fails the MIDI view says why.
+        if (!this.link) this.connectAndOfferRead();
+        else if (this.link.busy) this.link.cancel();
+        else this.offerRead();
+      },
+      sync: () => this.syncPending(),
+      select: (slot) => {
+        if (this.preset.isLive) this.preset.openSlot(slot);
+      },
+    }, this.preset.liveButton());
+
+    const rail = el("nav", "rail");
+    rail.setAttribute("aria-label", "Navigation");
+    // Which G-System is being edited; a click switches to another one.
+    const unitChip = el("button", "unit-chip");
+    unitChip.type = "button";
+    unitChip.addEventListener("click", () => this.chooseUnit());
+    rail.append(unitChip);
+    this.refreshUnitChip = (unit: Unit) => {
+      const initials = unit.name.replace(/^G-System\s*/i, "").replace(/[()]/g, "").trim() || "G";
+      unitChip.replaceChildren(el("span", `unit-chip-dot ${unit.skin ?? currentSkin()}`), el("span", "unit-chip-name", initials.slice(0, 10)));
+      unitChip.title = tr`${unit.name} (SysEx ID ${unit.sysexId}) – switch G-System`;
+      unitChip.setAttribute("aria-label", tr`G-System: ${unit.name}, switch`);
+    };
+    this.refreshUnitChip(this.units.current);
+    for (const [key, label, icon] of [["banks", tr`Banks`, ICONS.banks], ["preset", "Preset", ICONS.preset],
+      ["settings", tr`Settings`, ICONS.settings], ["switches", tr`Switches`, ICONS.switches], ["midi", "MIDI", ICONS.midi]] as [ViewKey, string, string][]) {
+      const b = el("button");
+      b.type = "button";
+      if (key === "midi") {
+        const wrap = el("span", "midi-icon");
+        wrap.innerHTML = icon;
+        wrap.append(this.midiDot);
+        b.append(wrap, label);
+      } else {
+        b.innerHTML = icon;
+        b.append(label);
+      }
+      b.addEventListener("click", () => this.show(key));
+      this.railButtons.set(key, b);
+      rail.append(b);
+    }
+    // Colour choice at the bottom of the rail: silver, red, black (the G-System editions).
+    const skinSwitch = el("div", "skin-switch");
+    skinSwitch.setAttribute("role", "group");
+    skinSwitch.setAttribute("aria-label", tr`Colour`);
+    skinSwitch.append(el("span", "skin-switch-label", tr`Colour`));
+    const swatches = SKINS.map(([key, label]) => {
+      const s = el("button", `skin-swatch ${key}`);
+      s.type = "button";
+      s.title = label;
+      s.setAttribute("aria-label", tr`Colour ${label}`);
+      s.addEventListener("click", () => {
+        chooseSkin(key);
+        this.units.update(this.units.current, { skin: key });
+        this.refreshUnitChip?.(this.units.current);
+      });
+      skinSwitch.append(s);
+      return [key, s] as const;
+    });
+    const markSkin = () => {
+      const now = currentSkin();
+      for (const [key, s] of swatches) s.setAttribute("aria-pressed", String(key === now));
+    };
+    window.addEventListener("skinchange", markSkin);
+    markSkin();
+    rail.append(skinSwitch);
+    this.viewEls.set("banks", this.banks.el);
+    this.viewEls.set("preset", this.preset.el);
+    for (const [key, view] of this.settings.views) this.viewEls.set(key as ViewKey, view);
+    this.viewEls.set("midi", this.midiView.el);
+    root.append(rail, ...this.viewEls.values(), this.toast);
+    this.settings.onRead = () => this.readSettings();
+    this.settings.onConnect = () => void this.toggleConnection().then(() => this.link || this.show("midi"));
+    this.settings.onSend = (changes) => {
+      for (const [b, p, raw] of changes) this.link?.sendParam(b, p, raw);
+      setTimeout(() => this.readSettings(), 300);
+    };
+    this.settings.onNotice = (text) => this.notify(text);
+    this.midiView.addCard(this.settings.externalCard("MIDI"));
+
+    this.bank.onChange = (slots) => {
+      this.banks.refresh();
+      for (const s of slots ?? []) this.preset.reloadIfShowing(s);
+      if (!slots) this.preset.openSlot(this.preset.slot);
+      this.preset.renderBrowser();
+      this.scheduleSave();
+    };
+    this.bank.undo.onChange = () => this.banks.refresh();
+    this.preset.onStore = (slot, p) => this.store(slot, p);
+    this.midiView.sysexId.value = String(this.sysexId);
+    this.midiView.sysexId.addEventListener("change", () => {
+      const id = Number(this.midiView.sysexId.value);
+      if (Number.isInteger(id) && id >= 0 && id <= 126) {
+        this.units.update(this.units.current, { sysexId: id });
+        if (this.link) this.link.sysexId = id;
+      } else {
+        this.midiView.sysexId.value = String(this.sysexId);
+      }
+    });
+    this.preset.onNotice = (text) => this.notify(text);
+    this.preset.onSelect = (slot) => this.recallOnUnit(slot);
+    this.preset.loopNames.onChange = () => {
+      this.preset.loopNamesChanged();
+      this.banks.refresh();
+    };
+    this.preset.boostMax = () => {
+      const g = GLOBAL_PARAMS.get(globalKey(LEVELS_BLOCK, BOOST_MAX_PARAM));
+      const raw = this.settings.rawValue(LEVELS_BLOCK, BOOST_MAX_PARAM);
+      return g && raw !== undefined ? globalValue(g, raw) : null;
+    };
+    this.preset.onSlotChange = (slot) => {
+      this.banks.current = slot;
+      this.banks.showBank(Math.floor(slot / PRESETS_PER_BANK));
+    };
+    this.midiView.connectButton.addEventListener("click", () => void this.toggleConnection());
+    this.midiView.readAllButton.addEventListener("click", () => {
+      this.startRead("all");
+      this.show("banks");
+    });
+    this.midiView.readBankButton.addEventListener("click", () => this.startRead("bank"));
+
+    document.addEventListener("keydown", (e) => {
+      if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).tagName === "INPUT") return;
+      if (e.key === "z" && !e.shiftKey) this.undo();
+      else if (e.key === "y" || (e.key === "z" && e.shiftKey)) this.redo();
+      else return;
+      e.preventDefault();
+    });
+
+    this.restore();
+    this.show("banks");
+    this.welcome();
+  }
+
+  /** At start: connect the G-System, open a bank file, or go on with the last session's bank. */
+  private welcome(): void {
+    const used = this.bank.presets.filter(Boolean).length;
+    showChoices("G-System Editor", [
+      { label: tr`Connect the G-System`, detail: tr`Over USB MIDI: read its banks, edit and play Live`,
+        run: () => this.connectAndOfferRead() },
+      { label: tr`Open a .sqs file`, detail: tr`A Vyzor bank file (a .syx SysEx dump works too)`, run: () => void this.open() },
+      used ? { label: tr`Continue with last session`,
+        detail: tr`${this.units.list.length > 1 ? `${this.units.current.name} · ` : ""}“${this.bank.title}”, ${used} presets`, run: () => {} }
+        : { label: tr`Start with an empty bank`, detail: tr`Presets can be read or opened later`, run: () => {} },
+    ]);
+  }
+
+  /** Connects; once the G-System has answered, asks what to read from it. */
+  private connectAndOfferRead(): void {
+    this.readOffer = true;
+    void this.toggleConnection().then(() => {
+      if (!this.link) {
+        this.readOffer = false;
+        this.show("midi");
+      }
+    });
+  }
+
+  /** Read every bank, only the bank shown, or nothing. */
+  private offerRead(): void {
+    if (!this.link || this.link.busy) return;
+    const slots = this.banks.bankSlots;
+    const bank = Math.floor(slots[0] / PRESETS_PER_BANK) + 1;
+    showChoices(tr`Read the G-System`, [
+      { label: tr`Read all banks`, detail: tr`All 40 banks, about 2 min 30 (replaces the bank shown in the editor)`,
+        run: () => {
+          this.startRead("all");
+          this.show("banks");
+        } },
+      { label: tr`Read bank ${bank}`, detail: tr`Its ${slots.length} presets, a few seconds`, run: () => this.startRead("bank") },
+      { label: tr`Not now`, detail: tr`Read later with “Read G-System” or from the MIDI view`, run: () => {} },
+    ]);
+  }
+
+  private show(view: ViewKey): void {
+    this.view = view;
+    for (const [key, v] of this.viewEls) v.hidden = key !== view;
+    if (GLOBAL_VIEWS.has(view)) this.readSettings();
+    for (const [key, b] of this.railButtons) {
+      if (key === view) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    }
+  }
+
+  private fileMenu(): MenuItem[] {
+    return [
+      { label: tr`Open a file (.sqs, .syx)…`, action: () => void this.open() },
+      { label: tr`Import banks from a file…`, action: () => void this.importFromFile() },
+      { label: tr`Export all banks (.syx)`, action: () => void this.exportSyx() },
+      { label: tr`Export all banks (.sqs)…`, action: () => void this.exportSqs() },
+      { label: tr`Read this bank from the G-System`, action: () => this.startRead("bank"), disabled: !this.link },
+      { label: tr`Swap this bank with…`, action: () => void this.bankOperation("swap") },
+      { label: tr`Copy this bank to…`, action: () => void this.bankOperation("copy") },
+      { label: tr`Undo${this.bank.undo.undoText ? `: ${this.bank.undo.undoText}` : ""}`,
+        action: () => this.bank.undoLast(), disabled: !this.bank.undo.canUndo },
+      { label: tr`Redo`, action: () => this.bank.redoLast(), disabled: !this.bank.undo.canRedo },
+      { label: tr`G-System: ${this.units.current.name}…`, action: () => this.chooseUnit() },
+      { label: tr`Appearance…`, action: () => this.chooseSkin() },
+      { label: tr`Language…`, action: () => this.chooseLanguage() },
+    ];
+  }
+
+  /** Language of the editor: English or German (more can be added in i18n). */
+  private chooseLanguage(): void {
+    const now = currentLang();
+    showChoices(tr`Language`, LANGUAGES.map(([key, label]) => ({
+      label, detail: key === now ? tr`In use` : "", run: () => { if (key !== now) chooseLang(key); },
+    })));
+  }
+
+  /** The panels' finish, after the G-System's black, grey and red editions. */
+  private chooseSkin(): void {
+    const now = currentSkin();
+    showChoices(tr`Appearance`, SKINS.map(([key, label]) => ({
+      label, detail: key === now ? tr`In use` : tr`${label} design`, run: () => chooseSkin(key),
+    })));
+  }
+
+  /** The actions of one bank; each first makes it the bank shown. */
+  private bankMenu(b: number): MenuItem[] {
+    const on = (action: () => void) => () => {
+      this.banks.showBank(b);
+      action();
+    };
+    return [
+      { label: tr`Read bank ${pad2(b)} from the G-System`, action: on(() => this.startRead("bank")), disabled: !this.link },
+      { label: tr`Swap with bank…`, action: on(() => void this.bankOperation("swap")) },
+      { label: tr`Copy to bank…`, action: on(() => void this.bankOperation("copy")) },
+      { label: tr`Export bank (.syx)`, action: on(() => void this.exportBankSyx(b)) },
+      { label: tr`Send bank to the G-System`, action: on(() => this.sendToUnit(this.bankSlots(b))),
+        disabled: !this.bankSlots(b).some((s) => this.bank.preset(s)) },
+      ...(this.units.others().length ? [{ label: tr`Copy bank to the other G-System…`,
+        action: on(() => void this.copyToUnit([...Array(PRESETS_PER_BANK).keys()].map((i) => b * PRESETS_PER_BANK + i))) }] : []),
+      { label: tr`Clear bank`, action: on(() => this.clearBank(b)),
+        disabled: ![...Array(PRESETS_PER_BANK).keys()].some((i) => this.bank.preset(b * PRESETS_PER_BANK + i)) },
+      this.bank.protectedBanks.has(b)
+        ? { label: tr`Allow writing`, action: on(() => this.protectBank(b, false)) }
+        : { label: tr`Protect from writing`, action: on(() => this.protectBank(b, true)) },
+    ];
+  }
+
+  private bankSlots(b: number): number[] {
+    return [...Array(PRESETS_PER_BANK).keys()].map((i) => b * PRESETS_PER_BANK + i);
+  }
+
+  /**
+   * Writes presets to the G-System as they are in the editor, modified or not (e.g. just imported
+   * from a backup, to overwrite the unit's). Without a G-System connected they join the Store list.
+   */
+  private sendToUnit(slots: number[]): void {
+    const changes = new Map<number, Preset | null>();
+    for (const s of slots) {
+      const p = this.bank.preset(s);
+      if (p && !this.bank.isProtected(s)) changes.set(s, p);
+    }
+    const skipped = slots.filter((s) => this.bank.preset(s) && this.bank.isProtected(s));
+    if (!changes.size) {
+      alert(skipped.length ? tr`This bank is protected from writing: nothing is sent.` : tr`Nothing to send: the slots are empty.`);
+      return;
+    }
+    const list = [...changes].map(([s, p]) => tr`${slotLabel(s)}  ${p!.name}`);
+    if (this.link && !confirm(tr`Write ${changes.size === 1 ? tr`this preset` : tr`these presets`} into “${this.units.current.name}”, `
+      + tr`replacing what it holds there?\n\n${list.join("\n")}`)) return;
+    this.writeToUnit(changes);
+  }
+
+  /**
+   * Takes banks from a .sqs or .syx file into the G-System shown, at the same banks or into the bank
+   * shown. The file may come from any G-System (the SysEx ID does not matter). The presets replace
+   * the editor's (undoable) and join the Store list.
+   */
+  private async importFromFile(): Promise<void> {
+    const file = await pickFile(".sqs,.SQS,.syx,.SYX");
+    if (!file) return;
+    let slots: (Preset | null)[];
+    try {
+      slots = readBankFile(file.name, file.bytes).slots;
+    } catch (e) {
+      alert(tr`Cannot open file: ${(e as Error).message}`);
+      return;
+    }
+    const banks = [...Array(BANK_COUNT).keys()].filter((b) => this.bankSlots(b).some((s) => slots[s]));
+    if (!banks.length) {
+      alert(tr`${file.name} holds no user preset.`);
+      return;
+    }
+    const shown = this.banks.bankIndex;
+    const apply = (picked: number[], into: number | null) => {
+      const changes = new Map<number, Preset | null>();
+      for (const b of picked) {
+        const to = into ?? b;
+        this.bankSlots(b).forEach((s, i) => {
+          const p = slots[s];
+          const dest = to * PRESETS_PER_BANK + i;
+          if (p) changes.set(dest, p.withNumber(USER_PRESET_BASE + dest));
+        });
+      }
+      for (const [s, p] of [...changes]) if (sameBytes(this.bank.preset(s)?.data, p?.data)) changes.delete(s);
+      if (this.bank.anyUnread(changes.keys())) {
+        alert(tr`Some of these slots are not read yet from the G-System. Wait for the read to reach them, then import.`);
+        return;
+      }
+      const protectedSlots = [...changes.keys()].filter((s) => this.bank.isProtected(s));
+      const replaced = [...changes.keys()].filter((s) => this.bank.preset(s)).map((s) => tr`${slotLabel(s)}  ${this.bank.preset(s)!.name}`);
+      if (!changes.size) {
+        this.notify(tr`The editor already holds these presets: use “Send bank to the G-System” to write them.`);
+        return;
+      }
+      if (replaced.length && !confirm(tr`${replaced.length} preset(s) of “${this.units.current.name}” will be replaced in the editor `
+        + tr`(undoable), then wait in the Store list:\n\n${replaced.slice(0, 15).join("\n")}`
+        + (replaced.length > 15 ? tr`\n… and ${replaced.length - 15} more` : ""))) return;
+      this.bank.setSlots(changes, tr`Import from ${file.name}`);
+      this.bank.markPending([...changes.keys()].filter((s) => !this.bank.isProtected(s)));
+      this.banks.showBank(into ?? picked[0]);
+      this.notify(tr`${changes.size} preset(s) imported from ${file.name}: tap “Store (n)” to write them to the G-System`
+        + (protectedSlots.length ? tr` (${protectedSlots.length} in protected banks stay in the editor only)` : ""), protectedSlots.length > 0);
+    };
+    showChecklist(tr`Import from ${file.name}`,
+      tr`Choose the banks to take into “${this.units.current.name}”. The file may come from another G-System.`,
+      banks.map((b) => ({
+        id: b,
+        label: tr`${pad2(b)}  ${this.bankSlots(b).map((s) => slots[s]?.name ?? "—").join(" · ")}`,
+      })),
+      [
+        { label: tr`Into bank ${pad2(shown)}`, run: (ids) => {
+          if (ids.length !== 1) alert(tr`Check a single bank to import it into bank ${pad2(shown)}.`);
+          else apply(ids, shown);
+        } },
+        { label: tr`Into the same banks`, primary: true, run: (ids) => apply(ids, null) },
+      ]);
+  }
+
+  /** Empties the bank's slots in the editor (undoable); they join the list to store. */
+  private clearBank(b: number): void {
+    const slots = [...Array(PRESETS_PER_BANK).keys()].map((i) => b * PRESETS_PER_BANK + i);
+    const names = slots.filter((s) => this.bank.preset(s)).map((s) => tr`${slotLabel(s)}  ${this.bank.preset(s)!.name}`);
+    if (!names.length || !confirm(tr`Clear bank ${pad2(b)}?\n\n${names.join("\n")}\n\nYou can undo this.`)) return;
+    // The unit only takes complete presets: each slot gets an empty one ("Empty", everything off).
+    const template = this.bank.template(slots[0]);
+    if (!template) return;
+    this.bank.setSlots(new Map(slots.map((s) => [s, emptyPreset(this.bank.preset(s) ?? template, s)])), tr`Clear bank ${pad2(b)}`);
+    this.bank.markPending(slots.filter((s) => !this.bank.isProtected(s)));
+  }
+
+  /** Protected banks are never written into the G-System (for a faulty memory area). */
+  private protectBank(b: number, on: boolean): void {
+    if (on) this.bank.protectedBanks.add(b);
+    else this.bank.protectedBanks.delete(b);
+    try {
+      localStorage.setItem(storageKey(PROTECTED_BASE, this.units.current), JSON.stringify([...this.bank.protectedBanks]));
+    } catch {
+      // Kept for this session only.
+    }
+    this.banks.refresh();
+    const damaged = !on && this.bank.isProtectedBank(b);
+    this.notify(on ? tr`Bank ${pad2(b)} protected: it will not be written to the G-System`
+      : damaged ? tr`Bank ${pad2(b)} stays protected: the G-System reported a damaged slot in it (read it again to check)`
+      : tr`Bank ${pad2(b)} can be written to the G-System again`);
+  }
+
+  private async exportBankSyx(b: number): Promise<void> {
+    const slots = [...Array(PRESETS_PER_BANK).keys()].map((i) => b * PRESETS_PER_BANK + i);
+    try {
+      const where = await saveFile(this.exportName("syx", `-bank-${pad2(b)}`), this.bank.exportSyx(slots));
+      if (!where) return;
+      this.notify(tr`Bank ${pad2(b)} exported: ${where}`);
+    } catch (e) {
+      alert(tr`Export failed: ${(e as Error).message}`);
+    }
+  }
+
+  // Session and files
+
+  /** The unit said which of the slots read are damaged; the others it answered (or left empty) are fine. */
+  private updateCorrupt(presets: Preset[], missing: number[], corrupt: number[]): void {
+    const before = this.bank.corrupt.size;
+    for (const p of presets) if (p.userSlot !== null) this.bank.corrupt.delete(p.userSlot);
+    for (const n of missing) this.bank.corrupt.delete(n - USER_PRESET_BASE);
+    for (const n of corrupt) this.bank.corrupt.add(n - USER_PRESET_BASE);
+    if (!corrupt.length && before === this.bank.corrupt.size) return;
+    this.banks.refresh();
+  }
+
+  private restore(): void {
+    try {
+      localStorage.removeItem(CORRUPT_KEY);
+    } catch {
+      // Nothing stored.
+    }
+    this.loadUnit(this.units.current);
+  }
+
+  /** Show a unit's workspace: its bank, Store list, protected banks and last settings read. */
+  private loadUnit(unit: Unit): void {
+    // The unit's colour, and its name in the rail.
+    if (unit.skin) chooseSkin(unit.skin);
+    this.refreshUnitChip?.(unit);
+    this.bank.protectedBanks.clear();
+    try {
+      for (const b of JSON.parse(localStorage.getItem(storageKey(PROTECTED_BASE, unit)) ?? "[]") as number[]) {
+        this.bank.protectedBanks.add(b);
+      }
+    } catch {
+      // No bank protected.
+    }
+    this.bank.corrupt.clear();
+    const session = loadSession(storageKey(SESSION_BASE, unit));
+    const presets: (Preset | null)[] = new Array(USER_SLOTS).fill(null);
+    if (session) for (const p of readSyx(session.syx)) if (p.userSlot !== null) presets[p.userSlot] = p;
+    this.bank.load(presets, session?.title ?? tr`Empty bank`, session?.sqs ? new SqsFile(session.sqs) : null, session?.pending ?? []);
+    this.settings.useStorage(storageKey(GLOBALS_BASE, unit));
+    this.preset.boostMaxChanged();
+    this.preset.useFavorites(storageKey(FAVORITES_BASE, unit));
+    this.preset.loopNames.use(storageKey(LOOP_NAMES_BASE, unit));
+    this.midiView.sysexId.value = String(unit.sysexId);
+    if (this.link) this.link.sysexId = unit.sysexId;
+    this.banks.unitName = this.units.list.length > 1 ? unit.name : "";
+    this.banks.refresh();
+  }
+
+  /** Save the shown workspace now, then show another unit's. */
+  private switchUnit(unit: Unit): void {
+    if (unit.key === this.units.current.key) return;
+    this.saveNow();
+    this.units.select(unit);
+    this.loadUnit(unit);
+  }
+
+  private scheduleSave(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.saveNow(), 500);
+  }
+
+  private saveNow(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    storeSession({ title: this.bank.title, syx: this.bank.exportSyx(), sqs: this.bank.sqs?.toBytes() ?? null,
+      pending: [...this.bank.pending] }, storageKey(SESSION_BASE, this.units.current));
+  }
+
+  /** Offline: work on another G-System's workspace, to prepare changes before plugging it in. */
+  private chooseUnit(): void {
+    const current = this.units.current;
+    showChoices("G-System", [
+      ...this.units.list.map((u) => ({
+        label: u.name,
+        detail: `${skinLabel(u.skin)} · SysEx ID ${u.sysexId}${u.key === current.key ? tr` · shown now` : ""}`,
+        run: () => {
+          if (u.key === current.key) return;
+          if (this.link) {
+            this.notify(tr`Disconnect first: the workspace shown is the connected G-System's`, true);
+            return;
+          }
+          this.switchUnit(u);
+          this.notify(tr`Workspace of “${u.name}”`);
+        },
+      })),
+      { label: tr`Rename this G-System…`, detail: tr`“${current.name}”`, run: () => void this.renameUnit(current) },
+      { label: tr`Colour of this G-System…`, detail: skinLabel(current.skin), run: () => this.chooseUnitSkin(current) },
+    ]);
+  }
+
+  /** Give each G-System the colour of its edition. */
+  private chooseUnitSkin(unit: Unit): void {
+    showChoices(tr`Colour of “${unit.name}”`, SKINS.map(([key, label]) => ({
+      label, detail: key === unit.skin ? tr`In use` : tr`${label} design`,
+      run: () => {
+        this.units.update(unit, { skin: key });
+        if (unit.key === this.units.current.key) chooseSkin(key);
+        this.refreshUnitChip?.(this.units.current);
+      },
+    })));
+  }
+
+  private async renameUnit(unit: Unit): Promise<void> {
+    const name = (await askText(tr`Name of this G-System (e.g. Master, Slave)`, unit.name, 24))?.trim();
+    if (!name) return;
+    this.units.update(unit, { name });
+    this.refreshUnitChip?.(this.units.current);
+    if (unit.key === this.units.current.key) {
+      this.banks.unitName = this.units.list.length > 1 ? name : "";
+      this.banks.refresh();
+    }
+  }
+
+  /** Copy presets to another G-System's workspace (same or another position); stored there with Store. */
+  private async copyToUnit(slots: number[]): Promise<void> {
+    const others = this.units.others();
+    if (!others.length) return;
+    const target = others.length === 1 ? others[0] : await new Promise<Unit | null>((resolve) => {
+      showChoices(tr`Copy to which G-System?`, [
+        ...others.map((u) => ({ label: u.name, detail: `SysEx ID ${u.sysexId}`, run: () => resolve(u) })),
+        { label: tr`Cancel`, detail: tr`Copy nothing`, run: () => resolve(null) },
+      ]);
+    });
+    if (!target) return;
+    const presets = slots.map((s) => this.bank.preset(s));
+    if (presets.every((p) => !p)) return;
+    let first: number | null;
+    if (slots.length === 1) {
+      const answer = await askText(tr`Copy “${presets[0]!.name}” into “${target.name}”, slot (e.g. 03-2):`, slotLabel(slots[0]), 5);
+      if (answer === null) return;
+      first = parseSlotLabel(answer, BANK_COUNT, PRESETS_PER_BANK);
+    } else {
+      const from = Math.floor(slots[0] / PRESETS_PER_BANK);
+      const answer = await askText(tr`Copy bank ${pad2(from)} into “${target.name}”, bank (00–39):`, pad2(from), 2);
+      if (answer === null) return;
+      const b = Number(answer);
+      first = answer.trim() !== "" && Number.isInteger(b) && b >= 0 && b < BANK_COUNT ? b * PRESETS_PER_BANK : null;
+    }
+    if (first === null) {
+      alert(slots.length === 1 ? tr`Enter a slot such as 03-2.` : tr`Enter a bank number from 00 to 39.`);
+      return;
+    }
+    // The other unit's workspace, as stored.
+    const other = new BankStore();
+    try {
+      for (const b of JSON.parse(localStorage.getItem(storageKey(PROTECTED_BASE, target)) ?? "[]") as number[]) {
+        other.protectedBanks.add(b);
+      }
+    } catch {
+      // No bank protected.
+    }
+    const session = loadSession(storageKey(SESSION_BASE, target));
+    const loaded: (Preset | null)[] = new Array(USER_SLOTS).fill(null);
+    if (session) for (const p of readSyx(session.syx)) if (p.userSlot !== null) loaded[p.userSlot] = p;
+    other.load(loaded, session?.title ?? tr`Empty bank`, session?.sqs ? new SqsFile(session.sqs) : null, session?.pending ?? []);
+    const dest = presets.map((_, i) => first! + i);
+    if (dest.some((s) => other.isProtected(s))) {
+      alert(tr`That bank is protected from writing on “${target.name}”.`);
+      return;
+    }
+    const replaced = dest.filter((s, i) => presets[i] && other.preset(s)).map((s) => tr`${slotLabel(s)}  ${other.preset(s)!.name}`);
+    if (replaced.length && !confirm(tr`These presets of “${target.name}” will be replaced:\n\n${replaced.join("\n")}\n\n`
+      + tr`This cannot be undone in the editor.`)) return;
+    const copied: number[] = [];
+    presets.forEach((p, i) => {
+      if (!p) return;
+      other.setDirect(dest[i], p.withNumber(USER_PRESET_BASE + dest[i]));
+      copied.push(dest[i]);
+    });
+    other.markPending(copied);
+    storeSession({ title: other.title, syx: other.exportSyx(), sqs: other.sqs?.toBytes() ?? null, pending: [...other.pending] },
+      storageKey(SESSION_BASE, target));
+    this.notify(tr`${copied.length} preset(s) copied into “${target.name}” (${copied.map(slotLabel).join(", ")}): `
+      + tr`connect it and tap Store to write them`);
+  }
+
+  /** True when it is fine to replace the bank (no unsynchronised presets, or the user agrees to drop them). */
+  private canReplaceBank(): boolean {
+    const n = this.bank.pending.size;
+    return !n || confirm(tr`${n} modified preset(s) not yet written to the G-System. Discard them?`);
+  }
+
+  private async open(): Promise<void> {
+    if (!this.canReplaceBank()) return;
+    const file = await pickFile(".sqs,.SQS,.syx,.SYX");
+    if (!file) return;
+    try {
+      this.bank.loadFile(file.name, file.bytes);
+      const used = this.bank.presets.filter(Boolean).length;
+      this.notify(tr`${used} presets loaded from ${file.name}`);
+      this.banks.showBank(0);
+    } catch (e) {
+      alert(tr`Cannot open file: ${(e as Error).message}`);
+    }
+  }
+
+  private exportName(ext: string, suffix = ""): string {
+    const base = this.bank.title.replace(/\.(sqs|syx)$/i, "").replace(/[^\w\- ]+/g, "_").trim() || "bank";
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    return `${base}${suffix}-${stamp}.${ext}`;
+  }
+
+  private async exportSyx(): Promise<void> {
+    try {
+      const where = await saveFile(this.exportName("syx"), this.bank.exportSyx());
+      if (!where) return;
+      this.bank.undo.setClean();
+      this.notify(tr`Bank exported: ${where}`);
+    } catch (e) {
+      alert(tr`Export failed: ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * All 200 user presets as a Vyzor .sqs set. The file is built on an existing .sqs: the one the bank came
+   * from, else one the user picks once (its other sections, such as Vyzor's own data, are kept as they are).
+   */
+  private async exportSqs(): Promise<void> {
+    if (!this.bank.sqs) {
+      if (!confirm(tr`The bank does not come from an .sqs file. Pick a Vyzor .sqs file to use as a template: `
+        + tr`its 200 presets will be replaced by the bank's; the chosen file is not modified.`)) return;
+      const file = await pickFile(".sqs,.SQS");
+      if (!file) return;
+      try {
+        const template = new SqsFile(file.bytes);
+        template.bank(USER_BANK_KIND);
+        this.bank.sqs = template;
+      } catch (e) {
+        alert(tr`This file cannot be used as a template: ${(e as Error).message}`);
+        return;
+      }
+    }
+    try {
+      const where = await saveFile(this.exportName("sqs"), this.bank.exportSqs()!);
+      if (!where) return;
+      this.bank.undo.setClean();
+      this.notify(tr`Banks exported: ${where}`);
+      this.scheduleSave();
+    } catch (e) {
+      alert(tr`Export failed: ${(e as Error).message}`);
+    }
+  }
+
+  private undo(): void {
+    if (this.view === "preset") this.preset.undo();
+    else this.bank.undoLast();
+  }
+
+  private redo(): void {
+    if (this.view === "preset") this.preset.redo();
+    else this.bank.redoLast();
+  }
+
+  // MIDI
+
+  private async toggleConnection(): Promise<void> {
+    if (this.link) {
+      this.link.close();
+      this.link = null;
+      this.setConnected(false, tr`Disconnected`);
+      return;
+    }
+    try {
+      const midi = midiAccess();
+      const ports = await midi.listPorts();
+      if (!ports.length) {
+        this.midiView.setStatus(tr`No MIDI device`, false, tr`Plug the G-System in over USB (OTG cable on a phone), then try again.`);
+        return;
+      }
+      // Try every port in turn until a G-System answers (USB or a MIDI interface).
+      this.midiView.setStatus(tr`Looking for the G-System…`, false, tr`Checking ${ports.length} MIDI port(s)`);
+      const port = await findGSystemPort(midi, ports, (name) => this.midiView.setStatus(tr`Looking for the G-System…`, false, tr`Checking “${name}”`));
+      if (!port) {
+        this.midiView.setStatus(tr`No G-System found`, false,
+          tr`No port answered like a G-System. Checked: ${ports.map((p) => p.name).join(", ")}. `
+          + tr`Is the G-System switched on and connected by USB directly (no hub) or through MIDI IN and OUT?`);
+        return;
+      }
+      rememberPort(port.name);
+      const transport = await midi.open(port.id);
+      transport.onLost = () => this.connectionLost(port.name);
+      const link = new GSystemLink(transport);
+      link.sysexId = this.sysexId;
+      this.link = link;
+      link.onIdentity = (version) => this.identifyUnit(link, version, port.name);
+      link.onParam = (b, p, v) => {
+        this.settings.update(b, p, v);
+        this.preset.applyFromUnit(b, p, v);
+        if (b === LEVELS_BLOCK && p === BOOST_MAX_PARAM) this.preset.boostMaxChanged();
+      };
+      link.onPresetSelected = (slot) => this.unitPreset(slot);
+      link.onPresetRead = (p) => {
+        if (this.readMode === "all" && p.userSlot !== null) this.bank.setDirect(p.userSlot, p);
+      };
+      link.onProgress = (done, total) => {
+        if (this.readMode === "all") this.bank.markRead(this.readOrder.slice(0, done));
+        if (this.readMode === "all" || this.readMode === "bank") this.banks.setReading([done, total]);
+      };
+      link.onReadFinished = (presets, missing, corrupt) => this.readFinished(presets, missing, corrupt);
+      this.midiView.setStatus(tr`${port.name}…`, false, tr`Identifying…`);
+      let received = 0;
+      link.onActivity = () => received++;
+      const identified = () => this.link !== link || this.answered.has(link);
+      // The unit answers the identity request at once. The first request right after opening
+      // the port can be lost (seen on macOS), so it is sent again until an answer comes.
+      for (const delay of [0, 600, 1200]) {
+        setTimeout(() => {
+          if (!identified()) link.identify();
+        }, delay);
+      }
+      setTimeout(() => {
+        if (identified()) return;
+        this.readOffer = false;
+        void (midi.describe?.() ?? Promise.resolve("")).then((ports) => {
+          if (identified()) return;
+          const heard = received ? tr`${received} other message(s) received` : tr`nothing received`;
+          this.midiView.setStatus(tr`No answer`, false,
+            tr`“${port.name}” does not answer like a G-System (${heard}${ports ? `; ${ports}` : ""}).`);
+        });
+      }, 2500);
+    } catch (e) {
+      this.midiView.setStatus(tr`MIDI error`, false, (e as Error).message);
+    }
+  }
+
+  /** The identity answered: find out which unit this is (by its SysEx ID), show its workspace, then go on. */
+  private identifyUnit(link: GSystemLink, version: string, portName: string): void {
+    if (this.answered.has(link)) return; // the identity request is sent again until a first answer
+    this.answered.add(link);
+    const normal = link.onParam;
+    let done = false;
+    const finish = (id: number | null) => {
+      if (done) return;
+      done = true;
+      link.onParam = normal;
+      if (this.link === link) void this.unitConnected(id, version, portName);
+    };
+    // Until then, parameter answers belong to a unit not known yet: only its SysEx ID is taken.
+    link.onParam = (b, p, v) => {
+      if (b === SYSTEM_BLOCK && p === SYSEX_ID_PARAM) finish(v);
+    };
+    // Addressed to the ID expected, to 0 (as preset requests, which every unit answers) and to all IDs,
+    // since the unit's own is not known yet.
+    for (const id of new Set([this.sysexId, 0, 0x7f])) link.requestParams(SYSTEM_BLOCK, SYSEX_ID_PARAM, 1, id);
+    setTimeout(() => finish(null), 1500);
+  }
+
+  private async unitConnected(id: number | null, version: string, portName: string): Promise<void> {
+    // Unknown ID: ask rather than guess, so that one unit's presets never go to another.
+    if (id === null && this.units.list.length > 1) {
+      const picked = await new Promise<Unit | null>((resolve) => showChoices(tr`Which G-System is connected?`, [
+        ...this.units.list.map((u) => ({ label: u.name, detail: `SysEx ID ${u.sysexId}`, run: () => resolve(u) })),
+        { label: tr`Disconnect`, detail: tr`Its SysEx ID could not be read`, run: () => resolve(null) },
+      ]));
+      if (!picked) {
+        if (this.link) void this.toggleConnection();
+        return;
+      }
+      id = picked.sysexId;
+    }
+    let unit = id === null ? this.units.current : this.units.bySysexId(id);
+    let created = false;
+    if (!unit) {
+      unit = this.units.add(id!, defaultUnitName(id!));
+      created = true;
+    }
+    const switched = unit.key !== this.units.current.key;
+    this.switchUnit(unit);
+    if (this.link) this.link.sysexId = unit.sysexId;
+    // Damaged slots are a state of one unit's memory: whatever was found before belongs to the previous connection.
+    if (this.bank.corrupt.size) {
+      this.bank.corrupt.clear();
+      this.banks.refresh();
+    }
+    this.setConnected(true, `G-System ${version}`, portName);
+    if (switched) this.notify(tr`“${unit.name}” connected (SysEx ID ${id}): its workspace is shown`);
+    // A new unit, or one still under its default name (such as the workspace of earlier versions): name it.
+    if (created || unit.name === defaultUnitName(unit.sysexId)) {
+      await this.renameUnit(unit);
+      if (!this.link) return;
+    }
+    // Preset recalls need the unit's MIDI channel: read the settings now.
+    this.readSettings();
+    if (this.readOffer || created) {
+      this.readOffer = false;
+      this.offerRead();
+    }
+    const n = this.bank.pending.size;
+    if (n) this.notify(tr`${n} preset(s) modified offline for “${unit.name}”: tap “Store” to write them`);
+  }
+
+  /** The G-System went away (unplugged, switched off): stop everything that needs it and say so. */
+  private connectionLost(name: string): void {
+    if (!this.link) return;
+    const wasLive = this.preset.isLive;
+    const reading = this.readMode === "all" || this.readMode === "bank";
+    const unwritten = this.writeQueue.length;
+    this.link.close();
+    this.link = null;
+    this.readMode = null;
+    this.writeQueue = [];
+    this.verifying = null;
+    this.revertSlots = [];
+    this.banks.setReading(null);
+    this.setConnected(false, tr`Connection lost`, tr`“${name}” was unplugged or switched off. Plug it back in, then Connect.`);
+    this.midiDot.classList.add("lost");
+    this.notify([tr`G-System disconnected`, wasLive ? tr`Live mode off` : "",
+      reading ? tr`reading interrupted: only the presets read so far are in the bank` : "",
+      unwritten ? tr`${unwritten} preset(s) not written, still in the sync list` : ""].filter(Boolean).join(" — "), true);
+  }
+
+  /** Ask the unit for its global settings (answers arrive as parameter messages). */
+  private readSettings(): void {
+    if (!this.link) return;
+    for (const [block, first, count] of GLOBAL_RANGES) this.link.requestParams(block, first, count);
+  }
+
+  private setConnected(on: boolean, text: string, detail = ""): void {
+    this.midiView.setStatus(text, on, detail);
+    this.midiDot.classList.toggle("on", on);
+    this.midiDot.classList.remove("lost");
+    this.banks.setConnected(on);
+    this.preset.sendParam = on && this.link ? (b, p, v) => this.link!.sendParam(b, p, v) : null;
+    this.preset.setConnected(on);
+    this.settings.setConnected(on);
+    if (on) {
+      this.notify(tr`${text} connected`);
+    }
+  }
+
+  private get sysexId(): number {
+    return this.units.current.sysexId;
+  }
+
+  /** Store into the editor's bank and, when connected, into the unit. */
+  private store(slot: number, p: Preset): void {
+    if (this.bank.unread.has(slot)) {
+      alert(tr`${slotLabel(slot)} is not read yet from the G-System: wait for the read to reach it before storing there.`);
+      return;
+    }
+    this.bank.setSlots(new Map([[slot, p]]), tr`Store “${p.name}”`);
+    this.writeToUnit(new Map([[slot, p]]));
+  }
+
+  /** Swap the shown bank with another one, or copy it over another one (5 presets each). */
+  private async bankOperation(kind: "swap" | "copy", from = this.banks.bankIndex, target?: number): Promise<void> {
+    let to = target;
+    if (to === undefined) {
+      const answer = await askText(kind === "swap" ? tr`Swap bank ${pad2(from)} with bank (00–39):`
+        : tr`Copy bank ${pad2(from)} to bank (00–39):`, "", 2);
+      if (answer === null || answer.trim() === "") return;
+      to = Number(answer);
+    }
+    if (!Number.isInteger(to) || to < 0 || to >= BANK_COUNT || to === from) {
+      alert(tr`Enter a bank number from 00 to 39, other than the bank shown.`);
+      return;
+    }
+    if (this.bank.anyUnread([...this.bankSlots(from), ...this.bankSlots(to)])) {
+      alert(tr`These banks are not fully read from the G-System yet. Wait for the read to reach them, or read them (bank menu).`);
+      return;
+    }
+    const written = kind === "swap" ? [from, to] : [to];
+    const locked = written.filter((b) => this.bank.isProtectedBank(b));
+    if (locked.length) {
+      alert(tr`Bank ${locked.map(pad2).join(tr` and `)} is protected from writing (bank menu, “Allow writing”).`);
+      return;
+    }
+    const changes = new Map<number, Preset | null>();
+    for (let i = 0; i < PRESETS_PER_BANK; i++) {
+      const a = from * PRESETS_PER_BANK + i, b = to * PRESETS_PER_BANK + i;
+      changes.set(b, this.bank.preset(a));
+      if (kind === "swap") changes.set(a, this.bank.preset(b));
+    }
+    if (kind === "copy") {
+      const lost = [...changes].filter(([s, p]) => this.bank.preset(s) && !sameBytes(this.bank.preset(s)!.data, p?.data))
+        .map(([s]) => tr`${slotLabel(s)}  ${this.bank.preset(s)!.name}`);
+      if (lost.length && !confirm(tr`These presets of bank ${pad2(to)} will be replaced:\n\n${lost.join("\n")}\n\n`
+        + tr`You can undo this in the editor, but not on the G-System once written.`)) return;
+    }
+    this.bank.setSlots(changes, kind === "swap" ? tr`Swap banks ${pad2(from)} and ${pad2(to)}`
+      : tr`Copy bank ${pad2(from)} to ${pad2(to)}`);
+    this.banks.showBank(to, true);
+    // Written with Store, like the other edits of the bank.
+    this.bank.markPending(changes.keys());
+  }
+
+  /** The presets waiting to be written into the unit: write them, take them off the list, or re-read the unit's. */
+  private syncPending(): void {
+    const slots = [...this.bank.pending].sort((a, b) => a - b);
+    if (!slots.length) return;
+    const offline = !this.link;
+    showChecklist(tr`Presets to store (${slots.length})`,
+      offline ? tr`Offline: you can remove presets from the list; writing happens once the G-System is connected.`
+        : tr`Write writes the checked presets to the G-System (each one verified). Re-read replaces the editor's version with the G-System's.`,
+      slots.map((s) => ({ id: s, label: tr`${slotLabel(s)}  ${this.bank.preset(s)?.name ?? tr`(empty)`}` })), [
+        { label: tr`Remove from list`, run: (ids) => this.dropPending(ids) },
+        { label: tr`Re-read from G-System`, disabled: offline, run: (ids) => this.revertPending(ids) },
+        { label: tr`Write to G-System`, primary: true, disabled: offline,
+          run: (ids) => this.writeToUnit(new Map(ids.map((s) => [s, this.bank.preset(s)] as [number, Preset | null]))) },
+      ]);
+  }
+
+  private dropPending(slots: number[]): void {
+    if (!confirm(tr`Remove ${slots.length} preset(s) from the list? They stay modified in the editor but will not be written to the G-System.`)) return;
+    this.bank.dropPending(slots);
+    this.notify(tr`${slots.length} preset(s) removed from the sync list`);
+  }
+
+  /** Drop the editor's changes: read the unit's version of the slots back (undoable). */
+  private revertPending(slots: number[]): void {
+    if (!this.link || this.link.busy) return;
+    this.revertSlots = slots;
+    this.startRead("revert");
+  }
+
+  /** Recall the preset picked in the editor on the unit (Bank Select + Program Change on its MIDI channel). */
+  private recallOnUnit(slot: number): void {
+    if (!this.link) return;
+    if (this.link.busy) {
+      this.notify(tr`The G-System is busy reading or writing: preset not recalled on it`, true);
+      return;
+    }
+    // The channel the unit itself sends its recalls on, seen as soon as a preset is changed on it;
+    // until then the MIDI Channel setting read at connection.
+    const channel = this.link.unitChannel ?? this.settings.rawValue(SYSTEM_BLOCK, MIDI_CHANNEL_PARAM);
+    // With Prg. Change In Off the unit ignores the recall (seen on the user's G-System, over USB too).
+    if (this.prgChangeInOff()) {
+      if (this.prgChangeDeclined === this.link) {
+        this.notify(tr`Prg. Change In is Off on the G-System: it did not change preset (MIDI view)`, true);
+        return;
+      }
+      if (!confirm(tr`“Prg. Change In” is Off on the G-System, so it ignores the presets picked in the editor.\n\n`
+        + tr`OK: switch it On (MIDI view) and recall the preset. Cancel: leave it Off.`)) {
+        this.prgChangeDeclined = this.link;
+        return;
+      }
+      this.switchPrgChangeInOn();
+      // Recalled once the unit has taken the setting.
+      setTimeout(() => this.link && this.preset.slot === slot && this.recallOnUnit(slot), 400);
+      return;
+    }
+    this.recalled = { slot, at: Date.now() };
+    // Off, Omni (17) and an unknown channel: channel 1.
+    this.link.selectPreset(slot, channel !== undefined && channel >= 1 && channel <= 16 ? channel : 1);
+  }
+
+  /** Whether the unit's Prg. Change In, as read, is Off (unknown: assumed on). */
+  private prgChangeInOff(): boolean {
+    const g = GLOBAL_PARAMS.get(globalKey(SYSTEM_BLOCK, PRG_CHANGE_IN_PARAM));
+    const raw = this.settings.rawValue(SYSTEM_BLOCK, PRG_CHANGE_IN_PARAM);
+    return !!g && raw !== undefined && globalValue(g, raw) === 0;
+  }
+
+  /** Write Prg. Change In = On, as the Settings view does, then read the settings back. */
+  private switchPrgChangeInOn(): void {
+    const g = GLOBAL_PARAMS.get(globalKey(SYSTEM_BLOCK, PRG_CHANGE_IN_PARAM))!;
+    const raw = this.settings.rawValue(SYSTEM_BLOCK, PRG_CHANGE_IN_PARAM) ?? 0;
+    const on = globalRaw(g, raw, 1);
+    this.link?.sendParam(SYSTEM_BLOCK, PRG_CHANGE_IN_PARAM, on);
+    // Shown at once: the read-back confirms it.
+    this.settings.update(SYSTEM_BLOCK, PRG_CHANGE_IN_PARAM, on);
+    setTimeout(() => this.readSettings(), 300);
+    this.notify(tr`Prg. Change In switched On on the G-System`);
+  }
+
+  private writeQueue: WriteItem[] = [];
+  private writeTotal = 0;
+  private verifying: WriteItem | null = null;
+
+  /** Write presets into the unit one at a time, each read back before the next. */
+  private writeToUnit(changes: Map<number, Preset | null>): void {
+    const writable = [...changes].filter(([slot, preset]) => preset && !this.bank.isProtected(slot)).map(([slot]) => slot);
+    if (!this.link || !STORE_TO_UNIT) {
+      this.bank.markPending(writable);
+      this.notify(writable.length
+        ? tr`${writable.length} preset(s) stored in the editor, to sync the next time the G-System is connected`
+        : tr`Stored in the editor's bank`);
+      return;
+    }
+    this.bank.markPending(writable);
+    if (this.link.busy || this.writeQueue.length) {
+      alert(tr`The G-System is busy: the presets are stored in the editor. `
+        + tr`Repeat the operation once the current read or write has finished to write them to the unit.`);
+      return;
+    }
+    const notes: string[] = [];
+    const todo: WriteItem[] = [];
+    for (const [slot, preset] of [...changes].sort((a, b) => a[0] - b[0])) {
+      if (this.bank.isProtected(slot)) notes.push(tr`${slotLabel(slot)}: protected bank, not written to the G-System`);
+      else if (!preset) notes.push(tr`${slotLabel(slot)}: the G-System cannot empty a slot, it keeps its previous preset`);
+      else todo.push({ slot, preset, tries: 0 });
+    }
+    // Nothing can be written for an emptied slot: it leaves the list.
+    this.bank.dropPending([...changes].filter(([, preset]) => !preset).map(([slot]) => slot));
+    if (notes.length) alert(notes.join("\n"));
+    this.writeQueue = todo;
+    this.writeTotal = todo.length;
+    this.nextWrite();
+  }
+
+  private nextWrite(): void {
+    const item = this.writeQueue[0];
+    if (!item) return;
+    const done = this.writeTotal - this.writeQueue.length;
+    this.notify(tr`Writing “${item.preset.name}” to the G-System (${slotLabel(item.slot)})`
+      + (this.writeTotal > 1 ? ` — ${done + 1}/${this.writeTotal}` : "") + "…");
+    this.verifying = item;
+    item.tries++;
+    this.link!.store(item.slot, item.preset, () => this.startRead("verify"));
+  }
+
+  /** The preset was read back as written: next one, or the end of the writes. */
+  private writeDone(item: WriteItem): void {
+    this.writeQueue.shift();
+    this.bank.clearPending(item.slot);
+    if (this.writeQueue.length) {
+      this.nextWrite();
+      return;
+    }
+    this.link?.editorModeOff();
+    this.notify(this.writeTotal > 1 ? tr`${this.writeTotal} presets written to the G-System (verified)`
+      : tr`“${item.preset.name}” stored in the G-System (${slotLabel(item.slot)}, verified)`);
+  }
+
+  /** Still different after the retries: say what differs, and let the G-System's version be kept. */
+  private writeFailed(item: WriteItem, got: Preset | undefined, damaged: boolean): void {
+    const left = this.writeQueue.length - 1;
+    const where = tr`“${item.preset.name}” in ${slotLabel(item.slot)}`;
+    const tail = (left ? tr`\n${left} other write(s) cancelled.` : "") + tr`\nThe presets stay stored in the editor and in the Store list.`;
+    if (!got) {
+      this.writeQueue = [];
+      this.link?.editorModeOff();
+      alert(tr`The G-System did not confirm storing ${where}`
+        + (damaged ? tr`: the G-System reports the slot's memory as damaged.`
+          : tr`: the slot does not answer (G-System locked up? Switch it off and on again).`) + tail);
+      return;
+    }
+    const fields = diffFields(item.preset.data, got.data);
+    const nameFlags = item.preset.data.slice(0, NAME_LEN).some((b, i) => b !== got.data[i]);
+    let detail: string;
+    if (got.name !== item.preset.name && fields.length > 20) {
+      // Nothing of the new preset arrived: the unit ignored the write.
+      detail = tr`the slot still holds “${got.name}”: the G-System ignored the write. Check that the SysEx ID in the MIDI view `
+        + tr`matches the G-System's (MIDI menu) and that no other program is using its MIDI port, then try again.`;
+    } else {
+      const lines = fields.slice(0, 8).map(([f]) => {
+        const info = describeField(got.data, f);
+        return `• ${info.group} · ${info.name}: ${formatField(item.preset.data, f)} → ${formatField(got.data, f)}`;
+      });
+      if (fields.length > 8) lines.push(tr`• … and ${fields.length - 8} more`);
+      if (nameFlags) lines.unshift(got.name === item.preset.name ? tr`• Name: internal flags` : tr`• Name: “${item.preset.name}” → “${got.name}”`);
+      detail = tr`the G-System changed ${lines.length === 1 ? tr`this value` : tr`these values`} while storing it:\n${lines.join("\n")}`;
+    }
+    const keep = confirm(tr`The preset read back from ${where} is different from the one sent, after ${item.tries} tries: ${detail}`
+      + tr`\n\nOK keeps the G-System's version in the editor (undoable) and goes on; Cancel stops here.`
+      + tail.replace(tr`\nThe presets`, tr`\nOtherwise the presets`));
+    if (!keep) {
+      this.writeQueue = [];
+      this.link?.editorModeOff();
+      return;
+    }
+    this.bank.setSlots(new Map([[item.slot, got]]), tr`Keep the G-System's version`);
+    this.writeDone(item);
+  }
+
+  private startRead(mode: ReadMode): void {
+    if (!this.link || this.link.busy) return;
+    let slots: number[];
+    if (mode === "all") {
+      if (!this.canReplaceBank()) return;
+      if (!this.bank.undo.isClean && !confirm(tr`The bank shown has unexported changes. Discard them?`)) return;
+      this.bank.load(new Array(USER_SLOTS).fill(null), tr`G-System (read ${new Date().toLocaleString(LOCALE)})`);
+      // The bank shown first, usable within seconds; then the others from the start. Until a slot is read
+      // it is marked "not read" and cannot be opened or changed.
+      const first = this.bankSlots(this.banks.bankIndex);
+      slots = [...first, ...[...Array(USER_SLOTS).keys()].filter((s) => !first.includes(s))];
+      this.bank.unread = new Set(slots);
+      this.banks.refresh();
+    } else if (mode === "bank") {
+      slots = this.banks.bankSlots;
+    } else if (mode === "verify") {
+      slots = [this.verifying!.slot];
+    } else if (mode === "revert") {
+      slots = this.revertSlots;
+    } else {
+      slots = [this.preset.slot];
+    }
+    this.readMode = mode;
+    this.readOrder = slots;
+    if (mode === "all" || mode === "bank") this.banks.setReading([0, slots.length]);
+    this.link.readSlots(slots);
+  }
+
+  private readFinished(presets: Preset[], missing: number[], corrupt: number[]): void {
+    const mode = this.readMode;
+    // The G-System also answers "corrupt preset" for user slots that were never written. On a read such a
+    // slot counts as empty (the editor's copy, if any, is kept) and stays writable; only a slot that still
+    // answers so after a Store is marked damaged (verify, below).
+    if (mode === "verify") this.updateCorrupt(presets, missing, corrupt);
+    else this.updateCorrupt(presets, [...missing, ...corrupt], []);
+    this.readMode = null;
+    this.banks.setReading(null);
+    if (mode === "verify") {
+      const expected = this.verifying!;
+      this.verifying = null;
+      const got = presets[0];
+      if (got && sameBytes(got.data, expected.preset.data)) {
+        this.writeDone(expected);
+      } else if (got && expected.tries < WRITE_TRIES && this.link) {
+        // A write may be missed (unit busy, MIDI port shared): write it once more. Never for a slot
+        // that does not answer or is reported damaged: writing there again may lock the unit up.
+        this.notify(tr`“${expected.preset.name}” (${slotLabel(expected.slot)}) read back different, writing it again…`);
+        setTimeout(() => this.link && this.nextWrite(), RETRY_DELAY_MS);
+      } else {
+        this.writeFailed(expected, got, corrupt.length > 0);
+      }
+      return;
+    }
+    if (mode === "all") {
+      this.bank.undo.setClean();
+      this.notify(tr`${presets.length} presets read, ${missing.length + corrupt.length} empty slot(s)`
+        + tr`. Remember to export the bank.`);
+      return;
+    }
+    const changes = new Map<number, Preset | null>();
+    // A slot left "not read" by an interrupted full read: now known.
+    const known = this.readOrder;
+    const wasUnread = new Set(known.filter((s) => this.bank.unread.has(s)));
+    for (const p of presets) if (p.userSlot !== null) changes.set(p.userSlot, p);
+    for (const n of missing) changes.set(n - USER_PRESET_BASE, null);
+    for (const [s, p] of [...changes]) if (!wasUnread.has(s) && sameBytes(this.bank.preset(s)?.data, p?.data)) changes.delete(s);
+    this.bank.markRead(wasUnread);
+    // A damaged slot keeps the editor's copy: it may be the only good one left.
+    if (mode === "bank") {
+      this.notify(tr`${presets.length} preset(s) read, ${changes.size} different from the bank shown` + ".");
+    }
+    if (mode === "revert") {
+      if (changes.size) this.bank.setSlots(changes, tr`Re-read from the G-System`);
+      this.bank.dropPending(this.revertSlots);
+      this.notify(tr`${this.revertSlots.length} preset(s) re-read from the G-System, removed from the sync list`);
+      this.revertSlots = [];
+      return;
+    }
+    if (!changes.size) return;
+    this.bank.setSlots(changes, mode === "refresh" ? tr`Re-read from the G-System` : tr`Read a bank from the G-System`);
+    if (mode === "refresh") this.notify(tr`Preset updated from the G-System (different from the bank shown).`);
+  }
+
+  /** A preset was recalled on the pedalboard: follow it and re-read it so the editor shows what the unit plays. */
+  private unitPreset(slot: number): void {
+    const echo = this.recalled?.slot === slot && Date.now() - this.recalled.at < 1500;
+    if (echo || !this.preset.isLive) return;
+    this.preset.followUnit(slot);
+    if (this.link && !this.link.busy) this.startRead("refresh");
+  }
+
+  /** A short message at the bottom; a warning stays longer. */
+  private notify(text: string, warn = false): void {
+    this.toast.textContent = text;
+    this.toast.classList.remove("hidden");
+    this.toast.classList.toggle("warn", warn);
+    this.toast.setAttribute("role", warn ? "alert" : "status");
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.toast.classList.add("hidden"), warn ? 8000 : 2500);
+  }
+}
+
+// ---- Finding the G-System's port ----------------------------------------------------------------
+
+const PORT_KEY = "gsystem-editor.port";
+
+function rememberPort(name: string): void {
+  try {
+    localStorage.setItem(PORT_KEY, name);
+  } catch {
+    // This session only.
+  }
+}
+
+/** Order: the last port that worked, then names with "G-System" or "TC", then all others. */
+function portOrder(ports: PortInfo[]): PortInfo[] {
+  let last: string | null = null;
+  try {
+    last = localStorage.getItem(PORT_KEY);
+  } catch {
+    last = null;
+  }
+  const rank = (p: PortInfo) => (p.name === last ? 0 : /g[\s-]?system/i.test(p.name) ? 1 : /\btc\b|tc electronic/i.test(p.name) ? 2 : 3);
+  return [...ports].sort((a, b) => rank(a) - rank(b));
+}
+
+/** Opens each port briefly, sends the identity request and takes the first one a G-System answers on. */
+async function findGSystemPort(midi: MidiAccess, ports: PortInfo[], onTry: (name: string) => void): Promise<PortInfo | null> {
+  for (const port of portOrder(ports)) {
+    onTry(port.name);
+    let link: GSystemLink | null = null;
+    try {
+      link = new GSystemLink(await midi.open(port.id));
+      const probe = link;
+      const answered = await new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(false), 1500);
+        probe.onIdentity = () => {
+          clearTimeout(timer);
+          resolve(true);
+        };
+        // The first request after opening can be lost (macOS): sent a few times.
+        for (const delay of [0, 450, 900]) setTimeout(() => probe.identify(), delay);
+      });
+      link.close();
+      link = null;
+      if (answered) {
+        await new Promise((r) => setTimeout(r, 150));
+        return port;
+      }
+    } catch {
+      link?.close();
+    }
+  }
+  return null;
+}
+
+/** "Silver", "Red", "Black", or "No colour set" while a unit has none. */
+function skinLabel(skin: Unit["skin"]): string {
+  return SKINS.find(([key]) => key === skin)?.[1] ?? tr`No colour set`;
+}
