@@ -313,6 +313,7 @@ export const DE: Translation = {
   "Send": "Senden",
   "Send (\u0001)": { s: ["Senden (", ")"], o: [0] },
   "Send bank to the G-System": "Bank ans G-System senden",
+  "Send all banks to the G-System…": "Alle Bänke ans G-System senden …",
   "Send each change to the G-System (working memory, no Store) and follow the unit": "Jede Änderung ans G-System senden (Arbeitsspeicher, ohne Store) und dem Gerät folgen",
   "Send to the G-System": "Ans G-System senden",
   "Sending…": "Sende …",

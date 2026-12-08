@@ -285,6 +285,8 @@ export class App {
       { label: tr`Import banks from a file…`, action: () => void this.importFromFile() },
       { label: tr`Export all banks (.syx)`, action: () => void this.exportSyx() },
       { label: tr`Export all banks (.sqs)…`, action: () => void this.exportSqs() },
+      { label: tr`Send all banks to the G-System…`, action: () => this.sendToUnit([...Array(USER_SLOTS).keys()]),
+        disabled: ![...Array(USER_SLOTS).keys()].some((s) => this.bank.preset(s)) },
       { label: tr`Read this bank from the G-System`, action: () => this.startRead("bank"), disabled: !this.link },
       { label: tr`Swap this bank with…`, action: () => void this.bankOperation("swap") },
       { label: tr`Copy this bank to…`, action: () => void this.bankOperation("copy") },
@@ -355,7 +357,9 @@ export class App {
       alert(skipped.length ? tr`This bank is protected from writing: nothing is sent.` : tr`Nothing to send: the slots are empty.`);
       return;
     }
-    const list = [...changes].map(([s, p]) => tr`${slotLabel(s)}  ${p!.name}`);
+    const all = [...changes].map(([s, p]) => tr`${slotLabel(s)}  ${p!.name}`);
+    // A long list (all banks) is shortened, so the question fits on the screen.
+    const list = all.length > 15 ? [...all.slice(0, 15), tr`\n… and ${all.length - 15} more`.trim()] : all;
     if (this.link && !confirm(tr`Write ${changes.size === 1 ? tr`this preset` : tr`these presets`} into “${this.units.current.name}”, `
       + tr`replacing what it holds there?\n\n${list.join("\n")}`)) return;
     this.writeToUnit(changes);

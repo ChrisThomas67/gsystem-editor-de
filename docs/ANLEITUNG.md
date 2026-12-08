@@ -113,6 +113,7 @@ Die Ansicht **Bänke** zeigt alle 40 Bänke auf einen Blick, rechts die Details 
 | Bank schützen | Bankmenü → **Schreibschutz**; in diese Bank schreibt der Editor nichts mehr |
 | Preset suchen | Lupe oben rechts, nach Namen suchen |
 | Bank ans Gerät senden | Bankmenü → **Bank ans G-System senden** überschreibt die Bank im Gerät mit der Editor-Version |
+| Alle Bänke ans Gerät senden | Datei-Menü → **Alle Bänke ans G-System senden …** schreibt alle Presets nacheinander (mit Rückfrage, je Preset geprüft, gesperrte Bänke werden übersprungen; ca. 3–4 Minuten) |
 
 **Store-Liste**: Ein Klick auf **Store (n)** zeigt alle noch nicht geschriebenen Presets. Dort lassen sie sich ins G-System schreiben (jedes wird geprüft), aus der Liste entfernen oder durch die Version aus dem Gerät ersetzen.
 

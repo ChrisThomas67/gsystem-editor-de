@@ -113,6 +113,7 @@ The **Banks** view shows all 40 banks at a glance, with the details of the selec
 | Protect a bank | Bank menu → **Protect from writing**; the editor writes nothing to that bank |
 | Find a preset | Magnifier at the top right, search by name |
 | Send a bank to the unit | Bank menu → **Send bank to the G-System** overwrites the bank on the unit with the editor’s version |
+| Send all banks to the unit | File menu → **Send all banks to the G-System…** writes every preset in turn (asks first, verifies each preset, skips protected banks; about 3–4 minutes) |
 
 **Store list**: clicking **Store (n)** shows every preset not written yet. From there they can be written to the G-System (each one verified), removed from the list, or replaced by the unit’s version.
 
