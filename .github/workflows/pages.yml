@@ -1,4 +1,4 @@
-# Publishes the web version of the editor on GitHub Pages (for iPad/iPhone in a Web MIDI browser,
+# Publishes the info page and the web version of the editor (under /app) on GitHub Pages (for iPad/iPhone in a Web MIDI browser,
 # Android and desktop Chrome). One-time: GitHub → Settings → Pages → Source: "GitHub Actions".
 # Runs on every push to main, or by hand: Actions → "Publish web version" → Run workflow.
 name: Publish web version
@@ -31,9 +31,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Website: info page (docs/index.html) at the root, the web editor under /app
+      - name: Assemble site
+        run: |
+          mkdir -p site
+          cp -R dist site/app
+          cp docs/index.html site/index.html
+          if [ -d docs/screenshots ]; then cp -R docs/screenshots site/screenshots; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4

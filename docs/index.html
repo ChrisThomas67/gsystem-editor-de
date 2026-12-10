@@ -4,10 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>G-System Editor</title>
-<meta name="description" content="A free, modern editor for the TC Electronic G-System guitar multi-effects floorboard. macOS, Windows, Linux, Android.">
+<meta name="description" content="A free, modern editor for the TC Electronic G-System guitar multi-effects floorboard. macOS, Windows and in the browser.">
 <meta property="og:title" content="G-System Editor">
-<meta property="og:description" content="A free, modern editor for the TC Electronic G-System. macOS, Windows, Linux, Android.">
-<meta property="og:image" content="https://davidavalanches.github.io/gsystem-editor/screenshots/preset-editor.jpg">
+<meta property="og:description" content="A free, modern editor for the TC Electronic G-System. macOS, Windows and in the browser.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#16171a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%23ff4b3e' stroke-width='4'/%3E%3C/svg%3E">
@@ -149,7 +148,7 @@
 
   /* Downloads */
   .download { background: linear-gradient(180deg, #121215, var(--bg)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .platforms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   @media (max-width: 960px) { .platforms { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 520px) { .platforms { grid-template-columns: 1fr; } }
   .plat { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; gap: 10px; }
@@ -197,7 +196,7 @@
   footer a { color: var(--muted); }
 
   /* i18n: hide the inactive language */
-  html[lang="en"] [lang="fr"], html[lang="fr"] [lang="en"] { display: none !important; }
+  html[lang="en"] [lang="de"], html[lang="de"] [lang="en"] { display: none !important; }
 </style>
 </head>
 <body>
@@ -206,12 +205,12 @@
   <div class="wrap">
     <a class="brand" href="#"><i></i>G-SYSTEM EDITOR</a>
     <nav>
-      <a class="hide-sm" href="#features"><span lang="en">Features</span><span lang="fr">Fonctions</span></a>
-      <a class="hide-sm" href="#download"><span lang="en">Download</span><span lang="fr">Télécharger</span></a>
-      <a href="https://github.com/davidavalanches/gsystem-editor" aria-label="GitHub">GitHub</a>
+      <a class="hide-sm" href="#features"><span lang="en">Features</span><span lang="de">Funktionen</span></a>
+      <a class="hide-sm" href="#download"><span lang="en">Download</span><span lang="de">Download</span></a>
+      <a href="https://github.com/ChrisThomas67/gsystem-editor-de" aria-label="GitHub">GitHub</a>
       <div class="lang" role="group" aria-label="Language">
         <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
-        <button type="button" data-set-lang="fr" aria-pressed="false">FR</button>
+        <button type="button" data-set-lang="de" aria-pressed="false">DE</button>
       </div>
     </nav>
   </div>
@@ -221,23 +220,20 @@
   <!-- HERO -->
   <section class="hero">
     <div class="wrap">
-      <div class="lcd"><b>00¹</b> <span lang="en">Free · Open source · Cross-platform</span><span lang="fr">Gratuit · Open source · Multiplateforme</span></div>
-      <h1><span lang="en">Your G-System,<br>back in control.</span><span lang="fr">Reprenez la main<br>sur votre G-System.</span></h1>
+      <div class="lcd"><b>00¹</b> <span lang="en">Free · Open source · Cross-platform</span><span lang="de">Kostenlos · Open Source · Plattformübergreifend</span></div>
+      <h1><span lang="en">Your G-System,<br>back in control.</span><span lang="de">Dein G-System,<br>wieder im Griff.</span></h1>
       <p class="lead">
         <span lang="en">A fast, modern editor for the TC Electronic G-System guitar floorboard. Edit presets, manage your 200 slots and tweak every global setting — on the computers and phones you actually use today.</span>
-        <span lang="fr">Un éditeur rapide et moderne pour le pédalier TC Electronic G-System. Éditez vos presets, organisez vos 200 emplacements et réglez tous les paramètres globaux — sur les ordinateurs et téléphones d'aujourd'hui.</span>
+        <span lang="de">Ein schneller, moderner Editor für das Gitarren-Floorboard TC Electronic G-System. Presets bearbeiten, alle 200 Speicherplätze verwalten und jede globale Einstellung anpassen – auf den Computern und Geräten, die du heute benutzt.</span>
       </p>
       <div class="cta">
         <a class="btn btn-primary" href="#download" id="hero-dl">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg>
-          <span lang="en">Download for free</span><span lang="fr">Télécharger gratuitement</span>
+          <span lang="en">Download for free</span><span lang="de">Kostenlos herunterladen</span>
         </a>
-        <a class="btn btn-kofi" href="https://ko-fi.com/davidavalanches" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 3 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3C21 5 23.1 8.4 21.6 11.7 19.5 16.4 12 21 12 21z"/></svg>
-          <span lang="en">Support me on Ko-fi</span><span lang="fr">Me soutenir sur Ko-fi</span>
-        </a>
+        <a class="btn btn-ghost" href="app/"><span lang="en">Open in browser</span><span lang="de">Im Browser öffnen</span></a>
       </div>
-      <small><span lang="en">macOS · Windows · Linux · Android</span><span lang="fr">macOS · Windows · Linux · Android</span></small>
+      <small><span lang="en">macOS · Windows · Web</span><span lang="de">macOS · Windows · Web</span></small>
 
       <div class="shot-hero frame">
         <img src="screenshots/preset-editor.jpg" width="1920" height="1200" alt="G-System Editor — preset editor with the reverb block open">
@@ -248,24 +244,24 @@
   <!-- WHY -->
   <section class="why">
     <div class="wrap">
-      <div class="label"><span lang="en">Why this app</span><span lang="fr">Pourquoi cette app</span></div>
-      <h2><span lang="en">The original editor stopped keeping up.</span><span lang="fr">L'éditeur d'origine n'a pas suivi.</span></h2>
+      <div class="label"><span lang="en">Why this app</span><span lang="de">Warum dieser Editor</span></div>
+      <h2><span lang="en">The original editor stopped keeping up.</span><span lang="de">Der Original-Editor ist stehen geblieben.</span></h2>
       <p class="intro">
         <span lang="en">TC Electronic's official software is slow, buggy and no longer runs on most recent PCs and Macs. The G-System is still a fantastic unit — it deserves a tool that works.</span>
-        <span lang="fr">Le logiciel officiel de TC Electronic est lent, bugué et ne fonctionne plus sur la plupart des PC et Mac récents. Le G-System reste un excellent pédalier — il mérite un outil qui marche.</span>
+        <span lang="de">Die offizielle Software von TC Electronic ist langsam, fehlerhaft und läuft auf den meisten aktuellen PCs und Macs nicht mehr. Das G-System ist nach wie vor ein großartiges Gerät – es verdient ein Werkzeug, das funktioniert.</span>
       </p>
       <div class="grid-3">
         <div class="card"><div class="knob"></div>
-          <h3><span lang="en">Runs where you are</span><span lang="fr">Fonctionne partout</span></h3>
-          <p><span lang="en">Native builds for macOS (Apple Silicon &amp; Intel), Windows, Linux and Android.</span><span lang="fr">Versions natives pour macOS (Apple Silicon et Intel), Windows, Linux et Android.</span></p>
+          <h3><span lang="en">Runs where you are</span><span lang="de">Läuft überall</span></h3>
+          <p><span lang="en">Native builds for macOS (Apple Silicon &amp; Intel) and Windows, plus a web version that runs in your browser.</span><span lang="de">Native Versionen für macOS (Apple Silicon und Intel) und Windows, dazu eine Web-Version direkt im Browser.</span></p>
         </div>
         <div class="card"><div class="knob"></div>
-          <h3><span lang="en">Fast &amp; reliable</span><span lang="fr">Rapide et fiable</span></h3>
-          <p><span lang="en">Read all 200 presets in about 2½ minutes, edit offline, then sync only what changed.</span><span lang="fr">Lecture des 200 presets en 2 min 30 environ, édition hors ligne, puis synchronisation des seules modifications.</span></p>
+          <h3><span lang="en">Fast &amp; reliable</span><span lang="de">Schnell und zuverlässig</span></h3>
+          <p><span lang="en">Read all 200 presets in about 2½ minutes, edit offline, then sync only what changed.</span><span lang="de">Alle 200 Presets in etwa 2½ Minuten einlesen, offline bearbeiten und danach nur die Änderungen übertragen.</span></p>
         </div>
         <div class="card"><div class="knob off"></div>
-          <h3><span lang="en">Free, for everyone</span><span lang="fr">Gratuit, pour tous</span></h3>
-          <p><span lang="en">No account, no paywall. If it helps you, a Ko-fi tip keeps it going.</span><span lang="fr">Pas de compte, pas d'abonnement. Si l'app vous rend service, un don Ko-fi aide à la faire vivre.</span></p>
+          <h3><span lang="en">Free, for everyone</span><span lang="de">Kostenlos für alle</span></h3>
+          <p><span lang="en">No account, no paywall, open source under the GPL-3.0.</span><span lang="de">Kein Konto, kein Abo, Open Source unter der GPL-3.0.</span></p>
         </div>
       </div>
     </div>
@@ -274,19 +270,19 @@
   <!-- FEATURES -->
   <section id="features">
     <div class="wrap">
-      <div class="label"><span lang="en">Features</span><span lang="fr">Fonctionnalités</span></div>
-      <h2><span lang="en">Everything on the board, on screen.</span><span lang="fr">Tout le pédalier, à l'écran.</span></h2>
+      <div class="label"><span lang="en">Features</span><span lang="de">Funktionen</span></div>
+      <h2><span lang="en">Everything on the board, on screen.</span><span lang="de">Das ganze Board auf dem Bildschirm.</span></h2>
 
       <div class="features">
         <div class="feature">
           <div class="text">
             <div class="label">Banks</div>
-            <h3><span lang="en">All 200 presets at a glance</span><span lang="fr">Les 200 presets d'un coup d'œil</span></h3>
-            <p><span lang="en">See every bank at once, with a live summary of the selected preset: active blocks, loops, routing, levels and tempo.</span><span lang="fr">Visualisez toutes les banques, avec un résumé du preset sélectionné : blocs actifs, boucles, routing, niveaux et tempo.</span></p>
+            <h3><span lang="en">All 200 presets at a glance</span><span lang="de">Alle 200 Presets auf einen Blick</span></h3>
+            <p><span lang="en">See every bank at once, with a live summary of the selected preset: active blocks, loops, routing, levels and tempo.</span><span lang="de">Alle Bänke gleichzeitig im Blick, mit einer Live-Übersicht des gewählten Presets: aktive Blöcke, Loops, Routing, Pegel und Tempo.</span></p>
             <ul>
-              <li><span lang="en">Rename, copy, paste and clear slots</span><span lang="fr">Renommer, copier, coller, vider un emplacement</span></li>
-              <li><span lang="en">Swap or copy entire banks</span><span lang="fr">Échanger ou copier des banques entières</span></li>
-              <li><span lang="en">Search across all presets</span><span lang="fr">Recherche dans tous les presets</span></li>
+              <li><span lang="en">Rename, copy, paste and clear slots</span><span lang="de">Speicherplätze umbenennen, kopieren, einfügen und leeren</span></li>
+              <li><span lang="en">Swap or copy entire banks</span><span lang="de">Ganze Bänke tauschen oder kopieren</span></li>
+              <li><span lang="en">Search across all presets</span><span lang="de">Suche über alle Presets</span></li>
             </ul>
           </div>
           <div class="frame"><img src="screenshots/banks-grid.jpg" width="1920" height="1200" loading="lazy" alt="Banks overview showing all 40 banks"></div>
@@ -295,13 +291,13 @@
         <div class="feature">
           <div class="text">
             <div class="label">Preset</div>
-            <h3><span lang="en">Every block, every parameter</span><span lang="fr">Chaque bloc, chaque paramètre</span></h3>
-            <p><span lang="en">Filter, Comp, Mod, Pitch, Delay, Reverb, EQ and Gate — plus loops, modifiers and routing. Turn on <b>Live</b> to hear changes on the unit instantly without storing anything.</span><span lang="fr">Filter, Comp, Mod, Pitch, Delay, Reverb, EQ et Gate — plus boucles, modifiers et routing. Activez <b>Live</b> pour entendre vos réglages en direct sur le pédalier, sans rien enregistrer.</span></p>
+            <h3><span lang="en">Every block, every parameter</span><span lang="de">Jeder Block, jeder Parameter</span></h3>
+            <p><span lang="en">Filter, Comp, Mod, Pitch, Delay, Reverb, EQ and Gate — plus loops, modifiers and routing. Turn on <b>Live</b> to hear changes on the unit instantly without storing anything.</span><span lang="de">Filter, Comp, Mod, Pitch, Delay, Reverb, EQ und Gate – dazu Loops, Modifier und Routing. Mit <b>Live</b> hörst du Änderungen sofort am Gerät, ohne etwas zu speichern.</span></p>
             <ul>
-              <li><span lang="en">Compare and undo</span><span lang="fr">Comparer et annuler</span></li>
-              <li><span lang="en">Only the parameters the G-System shows for each effect type</span><span lang="fr">Seuls les paramètres que le G-System affiche pour chaque type d'effet</span></li>
-              <li><span lang="en">Four favourite settings per effect, for each G-System</span><span lang="fr">Quatre réglages favoris par effet, pour chaque G-System</span></li>
-              <li><span lang="en">The editor follows your footswitch preset changes</span><span lang="fr">L'éditeur suit les changements de preset au pied</span></li>
+              <li><span lang="en">Compare and undo</span><span lang="de">Vergleichen und rückgängig machen</span></li>
+              <li><span lang="en">Only the parameters the G-System shows for each effect type</span><span lang="de">Nur die Parameter, die das G-System für den jeweiligen Effekttyp anzeigt</span></li>
+              <li><span lang="en">Four favourite settings per effect, for each G-System</span><span lang="de">Vier Lieblingseinstellungen pro Effekt, für jedes G-System</span></li>
+              <li><span lang="en">The editor follows your footswitch preset changes</span><span lang="de">Der Editor folgt deinen Presetwechseln am Fußschalter</span></li>
             </ul>
           </div>
           <div class="frame"><img src="screenshots/compact-preset.jpg" width="1643" height="1026" loading="lazy" alt="Preset editor with the modulation block"></div>
@@ -310,11 +306,11 @@
         <div class="feature">
           <div class="text">
             <div class="label">Sync</div>
-            <h3><span lang="en">Work offline, sync later</span><span lang="fr">Travaillez hors ligne, synchronisez ensuite</span></h3>
-            <p><span lang="en">Edit without the G-System plugged in. Changed presets are queued and written in one go the next time you connect.</span><span lang="fr">Éditez sans le G-System branché. Les presets modifiés sont mis en file d'attente et écrits d'un seul coup à la prochaine connexion.</span></p>
+            <h3><span lang="en">Work offline, sync later</span><span lang="de">Offline arbeiten, später übertragen</span></h3>
+            <p><span lang="en">Edit without the G-System plugged in. Changed presets are queued and written in one go the next time you connect.</span><span lang="de">Bearbeiten, ohne dass das G-System angeschlossen ist. Geänderte Presets werden vorgemerkt und beim nächsten Verbinden in einem Rutsch geschrieben.</span></p>
             <ul>
-              <li><span lang="en">Import / export .syx and .sqs files</span><span lang="fr">Import / export de fichiers .syx et .sqs</span></li>
-              <li><span lang="en">Full backups of all banks</span><span lang="fr">Sauvegarde complète de toutes les banques</span></li>
+              <li><span lang="en">Import / export .syx and .sqs files</span><span lang="de">Import und Export von .syx- und .sqs-Dateien</span></li>
+              <li><span lang="en">Full backups of all banks</span><span lang="de">Komplette Sicherung aller Bänke</span></li>
             </ul>
           </div>
           <div class="frame"><img src="screenshots/sync.jpg" width="1643" height="1026" loading="lazy" alt="Presets to sync dialog"></div>
@@ -323,10 +319,10 @@
         <div class="feature">
           <div class="text">
             <div class="label">Settings · MIDI</div>
-            <h3><span lang="en">Global settings, finally readable</span><span lang="fr">Les réglages globaux, enfin lisibles</span></h3>
-            <p><span lang="en">Levels, locks, pedals, MIDI, tuner and all 12 footswitch assignments on a single screen.</span><span lang="fr">Niveaux, verrous, pédales, MIDI, accordeur et l'affectation des 12 footswitches sur un seul écran.</span></p>
+            <h3><span lang="en">Global settings, finally readable</span><span lang="de">Globale Einstellungen, endlich übersichtlich</span></h3>
+            <p><span lang="en">Levels, locks, pedals, MIDI, tuner and all 12 footswitch assignments on a single screen.</span><span lang="de">Pegel, Sperren, Pedale, MIDI, Stimmgerät und die Belegung aller 12 Fußschalter auf einem Bildschirm.</span></p>
             <ul>
-              <li><span lang="en">USB connection; on Android via an OTG cable</span><span lang="fr">Connexion USB ; sur Android via un câble OTG</span></li>
+              <li><span lang="en">USB connection or a MIDI interface</span><span lang="de">Verbindung per USB oder über ein MIDI-Interface</span></li>
             </ul>
           </div>
           <div class="frame"><img src="screenshots/settings.jpg" width="1920" height="1200" loading="lazy" alt="G-System global settings screen"></div>
@@ -338,7 +334,7 @@
   <!-- GALLERY -->
   <section style="padding-top:0">
     <div class="wrap">
-      <div class="label" style="margin-bottom:16px"><span lang="en">More screenshots</span><span lang="fr">Plus de captures</span></div>
+      <div class="label" style="margin-bottom:16px"><span lang="en">More screenshots</span><span lang="de">Weitere Bildschirmfotos</span></div>
       <div class="gallery">
         <button type="button" data-full="screenshots/compact-banks.jpg"><img src="screenshots/compact-banks.jpg" width="1643" height="1026" loading="lazy" alt="Bank list, compact window"></button>
         <button type="button" data-full="screenshots/menu.jpg"><img src="screenshots/menu.jpg" width="1643" height="1026" loading="lazy" alt="File and bank menu"></button>
@@ -351,9 +347,9 @@
   <!-- DOWNLOAD -->
   <section id="download" class="download">
     <div class="wrap">
-      <div class="label"><span lang="en">Download</span><span lang="fr">Téléchargement</span></div>
-      <h2><span lang="en">Get G-System Editor</span><span lang="fr">Télécharger G-System Editor</span> <span class="mono" id="version" hidden></span></h2>
-      <p class="intro"><span lang="en">Free, no sign-up. Pick your platform.</span><span lang="fr">Gratuit, sans inscription. Choisissez votre plateforme.</span></p>
+      <div class="label"><span lang="en">Download</span><span lang="de">Download</span></div>
+      <h2><span lang="en">Get G-System Editor</span><span lang="de">G-System Editor herunterladen</span> <span class="mono" id="version" hidden></span></h2>
+      <p class="intro"><span lang="en">Free, no sign-up. Pick your platform.</span><span lang="de">Kostenlos, ohne Anmeldung. Wähle deine Plattform.</span></p>
 
       <div class="platforms">
         <div class="plat" data-os="mac">
@@ -361,51 +357,41 @@
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.8-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.4-.9-2.4-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>
             <h3>macOS</h3>
           </div>
-          <p class="meta"><span lang="en">macOS 11 or later</span><span lang="fr">macOS 11 ou plus récent</span></p>
+          <p class="meta"><span lang="en">macOS 12 or later</span><span lang="de">macOS 12 oder neuer</span></p>
           <div class="links">
-            <a class="dl" href="https://github.com/davidavalanches/gsystem-editor/releases/latest" data-asset="mac-arm64">Apple Silicon (M1–M4) <span>.zip</span></a>
-            <a class="dl" href="https://github.com/davidavalanches/gsystem-editor/releases/latest" data-asset="mac-x64">Intel <span>.zip</span></a>
+            <a class="dl" href="https://github.com/ChrisThomas67/gsystem-editor-de/releases/latest" data-asset="mac-dmg">Apple Silicon &amp; Intel <span>.dmg</span></a>
           </div>
         </div>
 
-        <div class="plat" data-os="linux">
-          <div class="head">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-2.2 0-3.6 1.9-3.6 4.6 0 1.3.2 2.2-.6 3.5-.9 1.4-2.8 3.7-2.8 6.3 0 .5.1 1 .3 1.4-.7.4-1.6.6-1.6 1.6 0 1.1 1.9 1 3 1.6 1.1.6 2.2 1 3 .3.4-.3.7-.6 2.3-.6s1.9.3 2.3.6c.8.7 1.9.3 3-.3s3-.5 3-1.6c0-1-.9-1.2-1.6-1.6.2-.4.3-.9.3-1.4 0-2.6-1.9-4.9-2.8-6.3-.8-1.3-.6-2.2-.6-3.5C15.6 3.9 14.2 2 12 2zm-1.5 4.2c.4 0 .7.5.7 1.1s-.3 1.1-.7 1.1-.7-.5-.7-1.1.3-1.1.7-1.1zm3 0c.4 0 .7.5.7 1.1s-.3 1.1-.7 1.1-.7-.5-.7-1.1.3-1.1.7-1.1zM12 9c.9 0 2 .6 2 1s-1.1 1.2-2 1.2-2-.8-2-1.2 1.1-1 2-1z"/></svg>
-            <h3>Linux</h3>
-          </div>
-          <p class="meta"><span lang="en">x86_64 · any modern distro</span><span lang="fr">x86_64 · toute distribution récente</span></p>
-          <div class="links">
-            <a class="dl" href="https://github.com/davidavalanches/gsystem-editor/releases/latest" data-asset="linux">AppImage <span>.AppImage</span></a>
-          </div>
-        </div>
 
-        <div class="plat" data-os="android">
-          <div class="head">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.5 19.4 6.4a.4.4 0 0 0-.7-.4l-1.8 3.1A11 11 0 0 0 12 8a11 11 0 0 0-4.9 1.1L5.3 6a.4.4 0 0 0-.7.4l1.8 3.1A10 10 0 0 0 1.5 17h21a10 10 0 0 0-4.9-7.5zM7 14.3a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
-            <h3>Android</h3>
-          </div>
-          <p class="meta"><span lang="en">Phone or tablet + USB OTG cable</span><span lang="fr">Téléphone ou tablette + câble USB OTG</span></p>
-          <div class="links">
-            <a class="dl" href="https://github.com/davidavalanches/gsystem-editor/releases/latest" data-asset="android">APK <span>.apk</span></a>
-          </div>
-        </div>
 
         <div class="plat" data-os="windows">
           <div class="head">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.4 4.5v7H3zM11.4 4.3 21 3v8.5h-9.6zM3 12.5h7.4v7L3 18.5zM11.4 12.5H21V21l-9.6-1.3z"/></svg>
             <h3>Windows</h3>
           </div>
-          <p class="meta"><span lang="en">Windows 10 / 11 · 64-bit</span><span lang="fr">Windows 10 / 11 · 64 bits</span></p>
+          <p class="meta"><span lang="en">Windows 10 / 11 · 64-bit</span><span lang="de">Windows 10 / 11 · 64 Bit</span></p>
           <div class="links">
-            <a class="dl" href="https://github.com/davidavalanches/gsystem-editor/releases/latest" data-asset="win-exe">Portable <span>.exe</span></a>
-            <a class="dl" href="https://github.com/davidavalanches/gsystem-editor/releases/latest" data-asset="win-zip">Zip <span>.zip</span></a>
+            <a class="dl" href="https://github.com/ChrisThomas67/gsystem-editor-de/releases/latest" data-asset="win-setup">Setup <span>.exe</span></a>
+            <a class="dl" href="https://github.com/ChrisThomas67/gsystem-editor-de/releases/latest" data-asset="win-portable">Portable <span>.exe</span></a>
+          </div>
+        </div>
+
+        <div class="plat" data-os="web">
+          <div class="head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>
+            <h3>Web</h3>
+          </div>
+          <p class="meta"><span lang="en">Chrome, Edge or a Web MIDI browser on iPad</span><span lang="de">Chrome, Edge oder ein Web-MIDI-Browser auf dem iPad</span></p>
+          <div class="links">
+            <a class="dl" href="app/">Web-Editor <span>↗</span></a>
           </div>
         </div>
       </div>
 
       <div class="dl-foot">
-        <a href="https://github.com/davidavalanches/gsystem-editor/releases"><span lang="en">All releases &amp; changelog →</span><span lang="fr">Toutes les versions et le journal des changements →</span></a>
-        <a href="https://github.com/davidavalanches/gsystem-editor/issues"><span lang="en">Report a bug →</span><span lang="fr">Signaler un bug →</span></a>
+        <a href="https://github.com/ChrisThomas67/gsystem-editor-de/releases"><span lang="en">All releases &amp; changelog →</span><span lang="de">Alle Versionen und Änderungen →</span></a>
+        <a href="https://github.com/ChrisThomas67/gsystem-editor-de/issues"><span lang="en">Report a bug →</span><span lang="de">Fehler melden →</span></a>
       </div>
     </div>
   </section>
@@ -413,107 +399,68 @@
   <!-- INSTALL NOTES -->
   <section>
     <div class="wrap">
-      <div class="label"><span lang="en">Installation</span><span lang="fr">Installation</span></div>
-      <h2><span lang="en">First launch</span><span lang="fr">Premier lancement</span></h2>
-      <p class="intro"><span lang="en">The app isn't signed by Apple, Microsoft or Google (that costs money every year), so your system may ask for confirmation the first time.</span><span lang="fr">L'app n'est pas signée par Apple, Microsoft ou Google (c'est payant chaque année), votre système peut donc demander une confirmation au premier lancement.</span></p>
+      <div class="label"><span lang="en">Installation</span><span lang="de">Installation</span></div>
+      <h2><span lang="en">First launch</span><span lang="de">Erster Start</span></h2>
+      <p class="intro"><span lang="en">The app isn't signed by Apple or Microsoft (that costs money every year), so your system may ask for confirmation the first time.</span><span lang="de">Die App ist nicht von Apple oder Microsoft signiert (das kostet jedes Jahr Geld). Dein System fragt deshalb beim ersten Start eventuell nach einer Bestätigung.</span></p>
 
       <details>
         <summary>macOS</summary>
         <div>
-          <p lang="en">Unzip, move <b>G-System Editor</b> to Applications and open it. When macOS says it can't verify the app, open <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b> (once). If macOS still says the app is damaged, run this once in Terminal:</p>
-          <p lang="fr">Décompressez, glissez <b>G-System Editor</b> dans Applications et ouvrez-la. Quand macOS indique ne pas pouvoir vérifier l'app, ouvrez <b>Réglages Système → Confidentialité et sécurité</b> et cliquez sur <b>Ouvrir quand même</b> (une seule fois). Si macOS indique encore que l'app est endommagée, lancez une fois dans le Terminal :</p>
+          <p lang="en">Open the .dmg, drag <b>G-System Editor</b> to Applications and open it. When macOS says it can't verify the app, open <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b> (once). If macOS still says the app is damaged, run this once in Terminal:</p>
+          <p lang="de">Öffne die .dmg, zieh <b>G-System Editor</b> in den Ordner Programme und starte die App. Meldet macOS, dass die App nicht überprüft werden kann, öffne <b>Systemeinstellungen → Datenschutz &amp; Sicherheit</b> und klicke auf <b>Trotzdem öffnen</b> (nur einmal nötig). Meldet macOS danach noch, die App sei beschädigt, führe einmal im Terminal aus:</p>
           <pre>xattr -cr "/Applications/G-System Editor.app"</pre>
         </div>
       </details>
       <details>
-        <summary><span lang="en">macOS: the G-System isn't detected</span><span lang="fr">macOS : le G-System n'est pas détecté</span></summary>
+        <summary><span lang="en">macOS: the G-System isn't detected</span><span lang="de">macOS: Das G-System wird nicht erkannt</span></summary>
         <div>
           <p lang="en">The G-System is a standard USB MIDI device: macOS needs no driver. The app sees only what macOS shows in <b>Audio MIDI Setup → Window → Show MIDI Studio</b>. First check <b>Apple menu → About This Mac → More Info → System Report → USB</b>, with the G-System switched on and plugged in.</p>
-          <p lang="fr">Le G-System est un périphérique MIDI USB standard : macOS n'a besoin d'aucun pilote. L'app ne voit que ce que macOS affiche dans <b>Configuration audio et MIDI → Fenêtre → Afficher le studio MIDI</b>. Vérifiez d'abord <b>menu Pomme → À propos de ce Mac → Plus d'infos → Rapport système → USB</b>, G-System allumé et branché.</p>
+          <p lang="de">Das G-System ist ein normales USB-MIDI-Gerät, macOS braucht keinen Treiber. Die App sieht nur, was macOS unter <b>Audio-MIDI-Setup → Fenster → MIDI-Studio einblenden</b> anzeigt. Prüfe zuerst bei eingeschaltetem und angeschlossenem G-System <b>Apple-Menü → Über diesen Mac → Weitere Infos → Systembericht → USB</b>.</p>
           <p lang="en"><b>Not in the USB list:</b> a cable or adapter problem. Switch the G-System on before plugging it in, try a direct USB-C to USB-B cable (no dock or hub), another cable and another port. Some USB-C docks handle old USB 1.1 devices like the G-System badly.</p>
-          <p lang="fr"><b>Absent de la liste USB :</b> problème de câble ou d'adaptateur. Allumez le G-System avant de le brancher, essayez un câble USB-C vers USB-B direct (sans dock ni hub), un autre câble et un autre port. Certains docks USB-C gèrent mal les anciens appareils USB 1.1 comme le G-System.</p>
+          <p lang="de"><b>Nicht in der USB-Liste:</b> ein Kabel- oder Adapterproblem. Schalte das G-System vor dem Einstecken ein und probiere ein direktes USB-C-auf-USB-B-Kabel (ohne Dock oder Hub), ein anderes Kabel und einen anderen Anschluss. Manche USB-C-Docks kommen mit alten USB-1.1-Geräten wie dem G-System schlecht zurecht.</p>
           <p lang="en"><b>In the USB list but greyed out in the MIDI Studio</b> (or missing):</p>
-          <p lang="fr"><b>Présent dans la liste USB mais grisé dans le studio MIDI</b> (ou absent) :</p>
+          <p lang="de"><b>In der USB-Liste, aber im MIDI-Studio ausgegraut</b> (oder gar nicht vorhanden):</p>
           <ol lang="en">
             <li>Remove any old TC Electronic or G-System driver: in Finder, <b>Go → Go to Folder</b>, open <code>/Library/Audio/MIDI Drivers</code> and <code>~/Library/Audio/MIDI Drivers</code>, move any TC Electronic <code>.plugin</code> out of them, then restart the Mac. An old driver can take over the G-System without working on Apple Silicon.</li>
             <li>Unplug the G-System, select its greyed icon in the MIDI Studio and press Delete, plug it back in (switched on, directly into the Mac), then click <b>Rescan MIDI</b>. If it is still greyed out, create a new configuration in the MIDI Studio and try again.</li>
             <li>Try another USB path: another port, or a simple USB 2.0 hub between the Mac and the G-System.</li>
           </ol>
-          <ol lang="fr">
-            <li>Retirez tout ancien pilote TC Electronic ou G-System : dans le Finder, <b>Aller → Aller au dossier</b>, ouvrez <code>/Library/Audio/MIDI Drivers</code> et <code>~/Library/Audio/MIDI Drivers</code>, déplacez-en tout <code>.plugin</code> TC Electronic, puis redémarrez le Mac. Un ancien pilote peut s'emparer du G-System sans fonctionner sur Apple Silicon.</li>
-            <li>Débranchez le G-System, sélectionnez son icône grisée dans le studio MIDI et appuyez sur Supprimer, rebranchez-le (allumé, directement sur le Mac), puis cliquez sur <b>Rechercher MIDI</b>. S'il reste grisé, créez une nouvelle configuration dans le studio MIDI et recommencez.</li>
-            <li>Essayez un autre chemin USB : un autre port, ou un hub USB 2.0 simple entre le Mac et le G-System.</li>
+          <ol lang="de">
+            <li>Entferne alte Treiber von TC Electronic oder für das G-System: Im Finder <b>Gehe zu → Gehe zum Ordner</b>, öffne <code>/Library/Audio/MIDI Drivers</code> und <code>~/Library/Audio/MIDI Drivers</code>, verschiebe jedes <code>.plugin</code> von TC Electronic von dort weg und starte den Mac neu. Ein alter Treiber kann das G-System blockieren, ohne auf Apple Silicon zu funktionieren.</li>
+            <li>Zieh das G-System ab, wähle sein ausgegrautes Symbol im MIDI-Studio aus und drück die Löschtaste. Steck es dann wieder an (eingeschaltet, direkt am Mac) und klicke auf <b>MIDI neu scannen</b>. Bleibt es ausgegraut, leg im MIDI-Studio eine neue Konfiguration an und versuch es noch einmal.</li>
+            <li>Probier einen anderen USB-Weg: einen anderen Anschluss oder einen einfachen USB-2.0-Hub zwischen Mac und G-System.</li>
           </ol>
           <p lang="en"><b>Workaround that always works:</b> a class-compliant USB MIDI interface (Roland UM-ONE, iConnectivity…) on the G-System's 5-pin MIDI In and MIDI Out, both connected. Reading all banks is slower than over USB.</p>
-          <p lang="fr"><b>Contournement qui marche toujours :</b> une interface USB-MIDI sans pilote (Roland UM-ONE, iConnectivity…) sur les prises MIDI In et MIDI Out à 5 broches du G-System, les deux reliées. La lecture de toutes les banques est plus lente qu'en USB.</p>
+          <p lang="de"><b>Ausweg, der immer funktioniert:</b> ein treiberloses USB-MIDI-Interface (Roland UM-ONE, iConnectivity …) an den 5-poligen Buchsen MIDI In und MIDI Out des G-Systems, beide verbunden. Das Einlesen aller Bänke dauert dann länger als über USB.</p>
         </div>
       </details>
       <details>
         <summary>Windows</summary>
         <div>
-          <p lang="en">The <b>.exe</b> runs without installing: double-click it. The <b>.zip</b> holds the same app (it starts a little faster): unzip it and run <b>G-System Editor.exe</b>. The first time, Windows SmartScreen may say <i>“Windows protected your PC”</i>: click <b>More info</b>, then <b>Run anyway</b>.</p>
-          <p lang="fr">Le <b>.exe</b> se lance sans installation : double-cliquez dessus. Le <b>.zip</b> contient la même app (elle démarre un peu plus vite) : décompressez-le et lancez <b>G-System Editor.exe</b>. La première fois, Windows SmartScreen peut afficher <i>« Windows a protégé votre ordinateur »</i> : cliquez sur <b>Informations complémentaires</b>, puis sur <b>Exécuter quand même</b>.</p>
-          <p lang="en">Windows lets only one program at a time use a MIDI port: close Vyzor, your DAW or Chrome before clicking <b>Connect</b>. Windows 10 and 11 normally recognise the G-System as a USB MIDI device without a driver. The Windows version is new and hasn't been tested on hardware yet: please <a href="https://github.com/davidavalanches/gsystem-editor/issues">report</a> any problem.</p>
-          <p lang="fr">Windows ne laisse qu'un seul programme à la fois utiliser un port MIDI : fermez Vyzor, votre logiciel audio ou Chrome avant de cliquer sur <b>Connect</b>. Windows 10 et 11 reconnaissent normalement le G-System comme périphérique MIDI USB sans pilote. La version Windows est nouvelle et n'a pas encore été testée sur le matériel : <a href="https://github.com/davidavalanches/gsystem-editor/issues">signalez</a> tout problème.</p>
+          <p lang="en">The <b>setup .exe</b> installs the editor as usual; the <b>portable .exe</b> runs without installing, just double-click it. The first time, Windows SmartScreen may say <i>“Windows protected your PC”</i>: click <b>More info</b>, then <b>Run anyway</b>.</p>
+          <p lang="de">Die <b>Setup-.exe</b> installiert den Editor wie gewohnt, die <b>Portable-.exe</b> läuft ohne Installation per Doppelklick. Beim ersten Start meldet Windows SmartScreen eventuell <i>„Der Computer wurde durch Windows geschützt“</i>: Klicke auf <b>Weitere Informationen</b> und dann auf <b>Trotzdem ausführen</b>.</p>
+          <p lang="en">Windows lets only one program at a time use a MIDI port: close Vyzor, your DAW or Chrome before clicking <b>Connect</b>. Windows 10 and 11 normally recognise the G-System as a USB MIDI device without a driver. The Windows version is new and hasn't been tested on hardware yet: please <a href="https://github.com/ChrisThomas67/gsystem-editor-de/issues">report</a> any problem.</p>
+          <p lang="de">Unter Windows kann immer nur ein Programm gleichzeitig einen MIDI-Port nutzen: Schließe Vyzor, deine DAW oder Chrome, bevor du auf <b>Verbinden</b> klickst. Windows 10 und 11 erkennen das G-System normalerweise ohne Treiber als USB-MIDI-Gerät. Die Windows-Version ist neu und noch nicht am Gerät getestet: Bitte <a href="https://github.com/ChrisThomas67/gsystem-editor-de/issues">melde</a> jedes Problem.</p>
         </div>
       </details>
       <details>
-        <summary>Linux</summary>
-        <div>
-          <p lang="en">Make the AppImage executable, then run it:</p>
-          <p lang="fr">Rendez l'AppImage exécutable, puis lancez-la :</p>
-          <pre>chmod +x G-System.Editor-*.AppImage
-./G-System.Editor-*.AppImage</pre>
-          <p lang="en">If the G-System isn't detected, make sure your user can access USB MIDI devices (usually the <code>audio</code> group).</p>
-          <p lang="fr">Si le G-System n'est pas détecté, vérifiez que votre utilisateur a accès aux périphériques MIDI USB (en général le groupe <code>audio</code>).</p>
-        </div>
-      </details>
-      <details>
-        <summary>Android</summary>
-        <div>
-          <p lang="en">Open the downloaded APK and allow installs from this source when Android asks. Connect the G-System's USB port to your phone with an <b>OTG cable</b> — the phone acts as the USB host — then tap <b>Connect</b>.</p>
-          <p lang="fr">Ouvrez l'APK téléchargé et autorisez l'installation depuis cette source quand Android le demande. Reliez le port USB du G-System au téléphone avec un <b>câble OTG</b> — le téléphone fait office d'hôte USB — puis touchez <b>Connect</b>.</p>
-        </div>
-      </details>
-      <details>
-        <summary><span lang="en">Selecting a preset doesn't change it on the G-System</span><span lang="fr">Choisir un preset ne le change pas sur le G-System</span></summary>
+        <summary><span lang="en">Selecting a preset doesn't change it on the G-System</span><span lang="de">Ein Preset auswählen schaltet es am G-System nicht um</span></summary>
         <div>
           <p lang="en">The editor recalls presets with MIDI Bank Select and Program Change, which the G-System ignores while <b>Prg. Change In</b> is Off. Turn it On in the editor's <b>MIDI</b> view (the editor offers to do it) or in the G-System's MIDI menu.</p>
-          <p lang="fr">L'éditeur rappelle les presets par Bank Select et Program Change MIDI, que le G-System ignore tant que <b>Prg. Change In</b> est sur Off. Passez-le sur On dans la vue <b>MIDI</b> de l'éditeur (qui propose de le faire) ou dans le menu MIDI du G-System.</p>
+          <p lang="de">Der Editor ruft Presets per MIDI Bank Select und Program Change auf. Beides ignoriert das G-System, solange <b>Prg. Change In</b> auf Off steht. Schalte es in der <b>MIDI</b>-Ansicht des Editors auf On (der Editor bietet das an) oder direkt im MIDI-Menü des G-Systems.</p>
         </div>
       </details>
     </div>
   </section>
 
   <!-- SUPPORT -->
-  <section class="support" id="support">
-    <div class="wrap">
-      <div class="box">
-        <div>
-          <div class="label"><span lang="en">Support the project</span><span lang="fr">Soutenir le projet</span></div>
-          <h2><span lang="en">Free for everyone. Tips welcome.</span><span lang="fr">Gratuit pour tous. Les dons sont bienvenus.</span></h2>
-          <p><span lang="en">I build G-System Editor in my spare time so every G-System owner can keep using their board. If it saved your presets — or your evening — consider buying me a coffee.</span><span lang="fr">Je développe G-System Editor sur mon temps libre pour que chaque propriétaire de G-System puisse continuer à utiliser son pédalier. Si l'app a sauvé vos presets — ou votre soirée — offrez-moi un café.</span></p>
-          <p><span lang="en">Donations are completely optional and help cover testing hardware and future development.</span><span lang="fr">Les dons sont entièrement facultatifs et aident à financer le matériel de test et les développements à venir.</span></p>
-        </div>
-        <div class="actions">
-          <a class="btn btn-kofi" href="https://ko-fi.com/davidavalanches" target="_blank" rel="noopener">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 3 5 6.4 5c2 0 3.4 1.1 4.1 2.3h3c.7-1.2 2.1-2.3 4.1-2.3C21 5 23.1 8.4 21.6 11.7 19.5 16.4 12 21 12 21z"/></svg>
-            <span lang="en">Donate on Ko-fi</span><span lang="fr">Faire un don sur Ko-fi</span>
-          </a>
-          <a class="btn btn-ghost" href="https://github.com/davidavalanches/gsystem-editor" target="_blank" rel="noopener">
-            <span lang="en">★ Star on GitHub</span><span lang="fr">★ Mettre une étoile sur GitHub</span>
-          </a>
-        </div>
-      </div>
-    </div>
-  </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>© 2026 David Avalanches · <a href="https://github.com/davidavalanches/gsystem-editor/blob/main/LICENSE">GPL-3.0</a> · <a href="https://github.com/davidavalanches/gsystem-editor">GitHub</a> · <a href="https://ko-fi.com/davidavalanches">Ko-fi</a></span>
+    <span>© 2026 Christopher Thomas · <a href="https://github.com/ChrisThomas67/gsystem-editor-de/blob/main/LICENSE">GPL-3.0</a> · <a href="https://github.com/ChrisThomas67/gsystem-editor-de">GitHub</a> · based on <a href="https://github.com/davidavalanches/gsystem-editor">G-System Editor</a> by davidavalanches</span>
     <span lang="en">Independent project, not affiliated with TC Electronic. G-System is a trademark of its owner.</span>
-    <span lang="fr">Projet indépendant, sans lien avec TC Electronic. G-System est une marque de son propriétaire.</span>
+    <span lang="de">Unabhängiges Projekt, nicht verbunden mit TC Electronic. G-System ist eine Marke ihres Inhabers.</span>
   </div>
 </footer>
 
@@ -524,14 +471,15 @@
   (function () {
     var saved = null;
     try { saved = localStorage.getItem("lang"); } catch (e) {}
-    var lang = saved || ((navigator.language || "en").toLowerCase().indexOf("fr") === 0 ? "fr" : "en");
+    if (saved !== "en" && saved !== "de") saved = null;
+    var lang = saved || ((navigator.language || "en").toLowerCase().indexOf("de") === 0 ? "de" : "en");
     function setLang(l) {
       document.documentElement.lang = l;
       document.querySelectorAll("[data-set-lang]").forEach(function (b) {
         b.setAttribute("aria-pressed", String(b.dataset.setLang === l));
       });
       document.querySelectorAll(".plat").forEach(function (p) {
-        p.dataset.badge = l === "fr" ? "Votre système" : "Your system";
+        p.dataset.badge = l === "de" ? "Dein System" : "Your system";
       });
       try { localStorage.setItem("lang", l); } catch (e) {}
     }
@@ -549,6 +497,17 @@
     if (el && !el.classList.contains("soon")) el.classList.add("detected");
   })();
 
+  // Hide screenshots that are not (yet) there
+  document.querySelectorAll(".frame img, .gallery img").forEach(function (img) {
+    function hide() {
+      var box = img.closest(".frame") || img.closest("button");
+      if (box) box.style.display = "none";
+      var gal = img.closest(".gallery");
+      if (gal && !gal.querySelector("button:not([style*='none'])")) gal.closest("section").style.display = "none";
+    }
+    if (img.complete && img.naturalWidth === 0) hide(); else img.addEventListener("error", hide);
+  });
+
   // Screenshot lightbox
   (function () {
     var dlg = document.getElementById("viewer"), img = dlg.querySelector("img");
@@ -563,14 +522,11 @@
   // Point download buttons at the latest release's files (fallback: the latest release page)
   (function () {
     var match = {
-      "mac-arm64": function (n) { return /arm64-mac\.zip$/i.test(n); },
-      "mac-x64":   function (n) { return /-mac\.zip$/i.test(n) && !/arm64/i.test(n); },
-      "linux":     function (n) { return /\.AppImage$/i.test(n); },
-      "android":   function (n) { return /\.apk$/i.test(n); },
-      "win-exe":   function (n) { return /\.exe$/i.test(n); },
-      "win-zip":   function (n) { return /-win\.zip$/i.test(n); }
+      "mac-dmg":   function (n) { return /\.dmg$/i.test(n); },
+      "win-setup":    function (n) { return /\.exe$/i.test(n) && !/portable/i.test(n); },
+      "win-portable": function (n) { return /portable\.exe$/i.test(n); }
     };
-    fetch("https://api.github.com/repos/davidavalanches/gsystem-editor/releases/latest")
+    fetch("https://api.github.com/repos/ChrisThomas67/gsystem-editor-de/releases/latest")
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
       .then(function (rel) {
         var v = document.getElementById("version");

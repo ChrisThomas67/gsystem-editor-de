@@ -13,7 +13,10 @@ import { midiAccess, type MidiAccess, type PortInfo } from "../midi/transport";
 import { BanksView } from "./banks";
 import { askText, showChecklist, showChoices } from "./dialog";
 import { el } from "./dom";
-import { loadSession, pickFile, saveFile, storeSession } from "./files";
+import { loadBytes, loadSession, pickFile, saveFile, storeBytes, storeSession } from "./files";
+
+/** The last .sqs file opened or chosen, kept as the template for .sqs exports. */
+const SQS_TEMPLATE_KEY = "gsystem-editor.sqs-template";
 import { MidiView } from "./midiview";
 import { PresetView } from "./preset";
 import { SettingsView } from "./settings";
@@ -376,6 +379,7 @@ export class App {
     let slots: (Preset | null)[];
     try {
       slots = readBankFile(file.name, file.bytes).slots;
+      this.rememberSqsTemplate(file.name, file.bytes);
     } catch (e) {
       alert(tr`Cannot open file: ${(e as Error).message}`);
       return;
@@ -659,11 +663,35 @@ export class App {
     if (!file) return;
     try {
       this.bank.loadFile(file.name, file.bytes);
+      this.rememberSqsTemplate(file.name, file.bytes);
       const used = this.bank.presets.filter(Boolean).length;
       this.notify(tr`${used} presets loaded from ${file.name}`);
       this.banks.showBank(0);
     } catch (e) {
       alert(tr`Cannot open file: ${(e as Error).message}`);
+    }
+  }
+
+  /** Keeps an opened .sqs file, so later .sqs exports (after reading the G-System, say) need no template pick. */
+  private rememberSqsTemplate(name: string, bytes: Uint8Array): void {
+    if (!/\.sqs$/i.test(name)) return;
+    try {
+      new SqsFile(bytes).bank(USER_BANK_KIND);
+      storeBytes(SQS_TEMPLATE_KEY, bytes);
+    } catch {
+      // Not usable as a template: keep the previous one.
+    }
+  }
+
+  private storedSqsTemplate(): SqsFile | null {
+    const bytes = loadBytes(SQS_TEMPLATE_KEY);
+    if (!bytes) return null;
+    try {
+      const template = new SqsFile(bytes);
+      template.bank(USER_BANK_KIND);
+      return template;
+    } catch {
+      return null;
     }
   }
 
@@ -689,6 +717,7 @@ export class App {
    * from, else one the user picks once (its other sections, such as Vyzor's own data, are kept as they are).
    */
   private async exportSqs(): Promise<void> {
+    if (!this.bank.sqs) this.bank.sqs = this.storedSqsTemplate();
     if (!this.bank.sqs) {
       if (!confirm(tr`The bank does not come from an .sqs file. Pick a Vyzor .sqs file to use as a template: `
         + tr`its 200 presets will be replaced by the bank's; the chosen file is not modified.`)) return;
@@ -698,6 +727,7 @@ export class App {
         const template = new SqsFile(file.bytes);
         template.bank(USER_BANK_KIND);
         this.bank.sqs = template;
+        this.rememberSqsTemplate(file.name, file.bytes);
       } catch (e) {
         alert(tr`This file cannot be used as a template: ${(e as Error).message}`);
         return;

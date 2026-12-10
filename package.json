@@ -51,20 +51,19 @@
         {
           "target": "dmg",
           "arch": [
-            "arm64",
-            "x64"
+            "universal"
           ]
         },
         {
           "target": "zip",
           "arch": [
-            "arm64",
-            "x64"
+            "universal"
           ]
         }
       ],
       "category": "public.app-category.music",
-      "identity": null
+      "identity": null,
+      "mergeASARs": true
     },
     "linux": {
       "target": [
@@ -89,7 +88,7 @@
       ]
     },
     "afterPack": "scripts/adhoc-sign.cjs",
-    "copyright": "GPL-3.0 – original © davidavalanches, international edition 2026",
+    "copyright": "© 2026 Christopher Thomas – based on G-System Editor © davidavalanches (GPL-3.0)",
     "dmg": {
       "title": "G-System Editor"
     },

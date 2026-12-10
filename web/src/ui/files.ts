@@ -53,6 +53,25 @@ export async function saveFile(name: string, bytes: Uint8Array): Promise<string 
   return `Downloads/${name}`;
 }
 
+/** Keep a file's bytes between launches (e.g. the .sqs template for exports); false if storage is full. */
+export function storeBytes(key: string, bytes: Uint8Array): boolean {
+  try {
+    localStorage.setItem(key, toBase64(bytes));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadBytes(key: string): Uint8Array | null {
+  try {
+    const text = localStorage.getItem(key);
+    return text ? fromBase64(text) : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface Session {
   title: string;
   syx: Uint8Array;

@@ -4,3 +4,4 @@ dist/
 .venv/
 release/
 .DS_Store
+site/

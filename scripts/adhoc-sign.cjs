@@ -6,6 +6,10 @@ const path = require("node:path");
 
 exports.default = async function adhocSign(context) {
   if (context.electronPlatformName !== "darwin") return;
+  // Universal build: electron-builder first packs an x64 and an arm64 app in temporary folders and
+  // then merges them. Those intermediate apps must stay unsigned, otherwise their signature files
+  // differ and the merge fails; only the merged universal app gets signed.
+  if (/-temp$/.test(path.basename(context.appOutDir))) return;
   const app = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
   try {
     if (process.platform === "darwin" && !process.env.RCODESIGN) {
