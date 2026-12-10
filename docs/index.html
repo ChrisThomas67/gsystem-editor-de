@@ -468,13 +468,21 @@
 <dialog id="viewer"><img alt=""></dialog>
 
 <script>
-  // Language: saved choice, else browser language
+  // Language: the visitor's own choice (only if they clicked EN/DE), else the browser's language
   (function () {
     var saved = null;
-    try { saved = localStorage.getItem("lang"); } catch (e) {}
+    try { saved = localStorage.getItem("langChoice"); } catch (e) {}
     if (saved !== "en" && saved !== "de") saved = null;
-    var lang = saved || ((navigator.language || "en").toLowerCase().indexOf("de") === 0 ? "de" : "en");
-    function setLang(l) {
+    function browserLang() {
+      var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
+      for (var i = 0; i < list.length; i++) {
+        var code = String(list[i]).toLowerCase().slice(0, 2);
+        if (code === "de" || code === "en") return code;
+      }
+      return "en";
+    }
+    var lang = saved || browserLang();
+    function setLang(l, remember) {
       document.documentElement.lang = l;
       document.querySelectorAll("[data-set-lang]").forEach(function (b) {
         b.setAttribute("aria-pressed", String(b.dataset.setLang === l));
@@ -482,10 +490,10 @@
       document.querySelectorAll(".plat").forEach(function (p) {
         p.dataset.badge = l === "de" ? "Dein System" : "Your system";
       });
-      try { localStorage.setItem("lang", l); } catch (e) {}
+      if (remember) { try { localStorage.setItem("langChoice", l); } catch (e) {} }
     }
     document.querySelectorAll("[data-set-lang]").forEach(function (b) {
-      b.addEventListener("click", function () { setLang(b.dataset.setLang); });
+      b.addEventListener("click", function () { setLang(b.dataset.setLang, true); });
     });
     setLang(lang);
   })();
