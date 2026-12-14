@@ -4,6 +4,16 @@
 import type { Translation } from "../i18n";
 
 export const DE: Translation = {
+  "Program change out (Prg. Map)": "Program Change Out (Prg. Map)",
+  "The program change (1–128) the G-System sends on MIDI out when you recall each user preset, ": "Der Program Change (1–128), den das G-System über MIDI Out sendet, wenn du das jeweilige User-Preset aufrufst, ",
+  "for example to switch an amp or another effect along. Used only while “Prg. Change Out” is “On Map”; ": "zum Beispiel um einen Verstärker oder ein anderes Effektgerät mitzuschalten. Wirkt nur, solange „Prg. Change Out“ auf „On Map“ steht; ",
+  "then the program change goes out alone, without Bank Select.": "dann wird nur der Program Change gesendet, ohne Bank Select.",
+  "Fill 1–128 in order": "Fortlaufend 1–128 eintragen",
+  "Sets preset 00-1 to program change 1, 00-2 to 2 and so on (from 25-4 on it starts again at 1)": "Setzt Preset 00-1 auf Program Change 1, 00-2 auf 2 und so weiter (ab 25-4 beginnt es wieder bei 1)",
+  "Program change sent for each user preset": "Gesendeter Program Change je User-Preset",
+  "Bank": "Bank",
+  "Preset \u0001\u0001: program change sent": { s: ["Preset ", "", ": gesendeter Program Change"], o: [0, 1] },
+  "Prg. Map \u0001": { s: ["Prg. Map ", ""], o: [0] },
   "Insert a sound template…": "Sound-Vorlage einfügen …",
   "Sound templates": "Sound-Vorlagen",
   "Read the banks from the G-System first: a sound template is built on one of its presets.": "Bitte zuerst die Bänke vom G-System lesen: Eine Sound-Vorlage baut auf einem seiner Presets auf.",

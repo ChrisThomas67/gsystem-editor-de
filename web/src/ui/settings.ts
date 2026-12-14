@@ -12,6 +12,8 @@ import {
   FIXED_SWITCHES, FUNCTIONS, STYLES, SWITCH_BANKS, SWITCH_BLOCK, SWITCH_COUNT, SWITCH_FIRST, decodeSwitch, encodeSwitch, switchKind,
   switchFace, withFunction, type SwitchSetting,
 } from "../core/switches";
+import { PRG_MAP_BLOCK, PRG_MAP_COUNT, prgMapParam, prgMapSlot, programFromRaw, rawFromProgram } from "../core/progmap";
+import { BANK_COUNT, PRESETS_PER_BANK, slotLabel } from "../core/bank";
 import { el } from "./dom";
 import { LOCALE, tr } from "../i18n";
 
@@ -78,6 +80,10 @@ export class SettingsView {
   /** Writes the given values to the unit and reads them back; the view is told through update(). */
   onSend: ((changes: [number, number, number][]) => void) | null = null;
   onNotice: ((text: string) => void) | null = null;
+  /** Name of the editor's preset in a user slot, for the program map. */
+  presetName: ((slot: number) => string | undefined) | null = null;
+  /** Redraws the program map's preset names (after the bank changed). */
+  private readonly mapNames: (() => void)[] = [];
 
   constructor() {
     // The MIDI settings are in the MIDI view (externalCard).
@@ -220,6 +226,13 @@ export class SettingsView {
     const group = GLOBAL_GROUPS.find((g) => g.title === title);
     if (!group) throw new Error(`unknown settings group ${title}`);
     const card = this.groupCard(group);
+    card.append(this.cardActions());
+    this.refresh();
+    return card;
+  }
+
+  /** Cancel and Send for a card shown in another view (they act on all pending settings). */
+  private cardActions(): HTMLElement {
     const send = el("button", "pill primary");
     send.type = "button";
     send.title = SEND_TITLE;
@@ -232,9 +245,82 @@ export class SettingsView {
     this.cancelButtons.push(cancel);
     const actions = el("div", "actions");
     actions.append(cancel, send);
-    card.append(actions);
+    return actions;
+  }
+
+  /**
+   * The MIDI program map (Prg. Map): for each user preset, the program change 1-128 the unit sends
+   * on MIDI out when the preset is recalled, used while "Prg. Change Out" is "On Map".
+   * Banks 00-39 in rows, their presets 1-5 in columns.
+   */
+  programMapCard(): HTMLElement {
+    const card = el("div", "card settings-card prg-map-card");
+    card.append(el("h2", "", tr`Program change out (Prg. Map)`),
+      el("p", "prg-map-help", tr`The program change (1–128) the G-System sends on MIDI out when you recall each user preset, `
+        + tr`for example to switch an amp or another effect along. Used only while “Prg. Change Out” is “On Map”; `
+        + tr`then the program change goes out alone, without Bank Select.`));
+    const fill = el("button", "pill", tr`Fill 1–128 in order`);
+    fill.type = "button";
+    fill.title = tr`Sets preset 00-1 to program change 1, 00-2 to 2 and so on (from 25-4 on it starts again at 1)`;
+    fill.addEventListener("click", () => {
+      for (let slot = 0; slot < PRG_MAP_COUNT; slot++) {
+        const key = globalKey(PRG_MAP_BLOCK, prgMapParam(slot));
+        if (this.raw.has(key) || this.pending.has(key)) this.edit(key, rawFromProgram((slot % 128) + 1));
+      }
+    });
+    const tools = el("div", "actions prg-map-tools");
+    tools.append(fill);
+    const grid = el("div", "prg-map-grid");
+    grid.setAttribute("role", "table");
+    grid.setAttribute("aria-label", tr`Program change sent for each user preset`);
+    const head = el("div", "prg-map-row prg-map-head");
+    head.append(el("span", "prg-map-bank", tr`Bank`), ...Array.from({ length: PRESETS_PER_BANK }, (_, i) => el("span", "", String(i + 1))));
+    grid.append(head);
+    for (let bank = 0; bank < BANK_COUNT; bank++) {
+      const row = el("div", "prg-map-row");
+      row.append(el("span", "prg-map-bank", String(bank).padStart(2, "0")));
+      for (let pos = 0; pos < PRESETS_PER_BANK; pos++) row.append(this.programMapCell(bank * PRESETS_PER_BANK + pos));
+      grid.append(row);
+    }
+    card.append(tools, grid, this.cardActions());
     this.refresh();
     return card;
+  }
+
+  private programMapCell(slot: number): HTMLElement {
+    const key = globalKey(PRG_MAP_BLOCK, prgMapParam(slot));
+    const input = el("input", "prg-map-input");
+    input.type = "number";
+    input.min = "1";
+    input.max = "128";
+    input.inputMode = "numeric";
+    const label = () => {
+      const name = this.presetName?.(slot);
+      const text = tr`Preset ${slotLabel(slot)}${name ? ` “${name}”` : ""}: program change sent`;
+      input.title = text;
+      input.setAttribute("aria-label", text);
+    };
+    input.addEventListener("change", () => {
+      const program = Number(input.value);
+      if (!Number.isFinite(program) || input.value.trim() === "" || this.value(key) === undefined) { draw(); return; }
+      this.edit(key, rawFromProgram(program));
+      draw();
+    });
+    const draw = () => {
+      const raw = this.value(key);
+      input.disabled = raw === undefined;
+      if (document.activeElement !== input) input.value = raw === undefined ? "" : String(programFromRaw(raw));
+      input.classList.toggle("modified", this.pending.has(key));
+    };
+    this.register(key, draw);
+    this.mapNames.push(label);
+    label();
+    return input;
+  }
+
+  /** The editor's bank changed: the program map shows the new preset names. */
+  refreshPresetNames(): void {
+    this.mapNames.forEach((d) => d());
   }
 
   /** The unit's value of a setting (as last read), if known. */
@@ -282,7 +368,11 @@ export class SettingsView {
     const failed = [...this.sent.keys()].filter((key) => this.pending.has(key));
     const total = this.sent.size;
     this.sent = null;
-    const names = failed.map((key) => GLOBAL_PARAMS.get(key)?.name ?? key);
+    const names = failed.map((key) => {
+      const [block, param] = key.split(":").map(Number);
+      const slot = prgMapSlot(block, param);
+      return slot !== null ? tr`Prg. Map ${slotLabel(slot)}` : GLOBAL_PARAMS.get(key)?.name ?? key;
+    });
     this.onNotice?.(failed.length ? tr`Not confirmed by the G-System: ${names.join(", ")} (${failed.length} of ${total})`
       : tr`${total} setting(s) written to the G-System and verified`);
     this.refresh();

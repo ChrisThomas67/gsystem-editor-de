@@ -4,7 +4,7 @@
  *
  * They live in two 55 22 blocks, read with 55 47 (see protocol.ts):
  * - block 1: levels and locks, mixed with the current preset's loops and routing;
- * - block 5: system settings, then the program map (26-153) and the switches (226-243);
+ * - block 5: system settings, then the program map (26-225, see progmap.ts) and the switches (226-243);
  * - Volume Ctrl. is the source bits (as in a modifier) of block 13 parameter 58.
  *
  * Block 1 parameters and the utility ones of block 5 were identified by changing
@@ -14,6 +14,7 @@
  * Value lists are the firmware's.
  */
 
+import { PRG_MAP_RANGES } from "./progmap";
 import { SWITCH_BLOCK, SWITCH_COUNT, SWITCH_FIRST } from "./switches";
 
 export const LEVELS_BLOCK = 1;
@@ -26,7 +27,7 @@ export const PRG_CHANGE_IN_PARAM = 16;
 export const BOOST_MAX_PARAM = 12;
 /** Ranges read in one 55 47 request each: [block, first parameter, count]. */
 export const GLOBAL_RANGES: [number, number, number][] = [[LEVELS_BLOCK, 0, 30], [SYSTEM_BLOCK, 3, 23], [0x0d, 58, 1],
-  [SWITCH_BLOCK, SWITCH_FIRST, SWITCH_COUNT]];
+  [SWITCH_BLOCK, SWITCH_FIRST, SWITCH_COUNT], ...PRG_MAP_RANGES];
 
 const ONOFF = ["Off", "On"];
 const PRESET_GLOBAL = ["Preset", "Global"];

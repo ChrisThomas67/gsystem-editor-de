@@ -1028,3 +1028,15 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 .midi-body .settings-card { flex: 1 1 340px; min-width: min(340px, 100%); max-width: 520px; }
 .single-body > .settings-card > h2 { display: none; }
+
+/* MIDI program map: banks 00-39 in rows, presets 1-5 in columns */
+.midi-body .prg-map-card { flex: 1 1 100%; max-width: 640px; }
+.prg-map-help { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--muted); white-space: normal; }
+.prg-map-tools { margin: 0 0 10px; }
+.prg-map-grid { display: flex; flex-direction: column; gap: 4px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.prg-map-row { display: grid; grid-template-columns: 44px repeat(5, minmax(0, 1fr)); gap: 6px; align-items: center; }
+.prg-map-head { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 2px 0 4px; font-size: 12px; color: var(--muted); text-align: center; }
+.prg-map-bank { font: 500 13px var(--mono); color: var(--muted); text-align: left; }
+.prg-map-input { width: 100%; min-width: 0; height: 32px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg); color: var(--ink); font: 500 14px var(--mono); text-align: center; }
+.prg-map-input:disabled { opacity: 0.45; }
+.prg-map-input.modified { border-color: var(--amber); color: var(--amber); }

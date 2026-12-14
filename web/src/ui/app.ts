@@ -177,12 +177,15 @@ export class App {
     };
     this.settings.onNotice = (text) => this.notify(text);
     this.midiView.addCard(this.settings.externalCard("MIDI"));
+    this.settings.presetName = (slot) => this.bank.preset(slot)?.name;
+    this.midiView.addCard(this.settings.programMapCard());
 
     this.bank.onChange = (slots) => {
       this.banks.refresh();
       for (const s of slots ?? []) this.preset.reloadIfShowing(s);
       if (!slots) this.preset.openSlot(this.preset.slot);
       this.preset.renderBrowser();
+      this.settings.refreshPresetNames();
       this.scheduleSave();
     };
     this.bank.undo.onChange = () => this.banks.refresh();
