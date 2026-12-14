@@ -408,9 +408,25 @@
       <details>
         <summary>macOS</summary>
         <div>
-          <p lang="en">Open the .dmg, drag <b>G-System Editor</b> to Applications and open it. When macOS says it can't verify the app, open <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b> (once). If macOS still says the app is damaged, run this once in Terminal:</p>
-          <p lang="de">Öffne die .dmg, zieh <b>G-System Editor</b> in den Ordner Programme und starte die App. Meldet macOS, dass die App nicht überprüft werden kann, öffne <b>Systemeinstellungen → Datenschutz &amp; Sicherheit</b> und klicke auf <b>Trotzdem öffnen</b> (nur einmal nötig). Meldet macOS danach noch, die App sei beschädigt, führe einmal im Terminal aus:</p>
+          <ol lang="en">
+            <li>Open the <b>.dmg</b> and drag <b>G-System Editor</b> to the <b>Applications</b> folder.</li>
+            <li>Double-click the app. macOS says it can't verify it: click <b>Done</b> (not “Move to Trash”).</li>
+            <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b> next to <i>“G-System Editor.app” was blocked</i>.</li>
+            <li>Confirm with your password or Touch ID. The app starts, and from then on it opens normally.</li>
+          </ol>
+          <ol lang="de">
+            <li>Die <b>.dmg</b> öffnen und <b>G-System Editor</b> in den Ordner <b>Programme</b> ziehen.</li>
+            <li>Die App per Doppelklick starten. macOS meldet, dass die App nicht überprüft werden kann: auf <b>Fertig</b> klicken (nicht auf „In den Papierkorb legen“).</li>
+            <li><b>Systemeinstellungen → Datenschutz &amp; Sicherheit</b> öffnen, nach unten scrollen und bei <i>„G-System Editor.app“ wurde blockiert</i> auf <b>Dennoch öffnen</b> klicken.</li>
+            <li>Mit Passwort oder Touch ID bestätigen. Die App startet, und ab dann öffnet sie sich ganz normal.</li>
+          </ol>
+          <p lang="en"><b>If the app doesn't open after “Open Anyway”:</b> restart the Mac and repeat steps 2 to 4.</p>
+          <p lang="de"><b>Öffnet sich die App nach „Dennoch öffnen“ nicht:</b> den Mac neu starten und die Schritte 2 bis 4 wiederholen.</p>
+          <p lang="en"><b>Alternative in Terminal:</b> run this once, and the app starts without asking:</p>
+          <p lang="de"><b>Alternative über das Terminal:</b> einmal diesen Befehl eingeben, danach startet die App ohne Rückfrage:</p>
           <pre>xattr -cr "/Applications/G-System Editor.app"</pre>
+          <p lang="en"><b>Why:</b> the editor is free and not notarised through a paid Apple developer account, so macOS asks once on first launch.</p>
+          <p lang="de"><b>Warum das nötig ist:</b> Der Editor ist kostenlos und nicht über ein kostenpflichtiges Apple-Entwicklerkonto beglaubigt. macOS fragt deshalb beim ersten Start einmal nach.</p>
         </div>
       </details>
       <details>
